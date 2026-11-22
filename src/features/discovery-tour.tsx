@@ -52,7 +52,7 @@ const steps: TourStep[] = [
     id: 'rentals', destination: 'rentals', title: 'Gérer les loyers',
     description: 'Le bail décrit la location. Les échéances sont les sommes attendues. Les paiements correspondent à l’argent reçu.',
     instructions: [
-      'Dans « Biens et unités », utilisez « Ajouter une unité » pour le logement ou le local. Pour une personne extérieure à la famille, créez sa fiche avec « Famille », puis « Créer une personne ».',
+      'Dans « Biens et unités », utilisez « Ajouter une unité » pour le logement ou le local. Si le locataire est une personne extérieure à la famille, créez sa fiche dans « Famille » avec « Créer une personne ».',
       'Dans « Baux et échéances », cliquez sur « Ajouter un bail », puis sur « Ajouter des conditions de bail » pour fixer le loyer et les charges.',
       'Cliquez sur « Générer les échéances », choisissez le bail et la période à préparer.',
       'Dans « Paiements et dépenses », utilisez « Enregistrer un paiement » puis « Affecter un paiement » pour indiquer les échéances réglées.',
