@@ -271,7 +271,7 @@ function Wizard({ status, registry, openRequested, onSaved, onComplete, onDiscov
           <li>Les comptes, les espèces, l’or et l’argent</li>
           <li>Les sociétés, les dettes et les loyers</li>
         </ul>
-        <p>Vos données restent sur cet ordinateur. Vous pouvez passer chaque étape et reprendre la configuration à tout moment depuis Aide ou Paramètres.</p>
+        <p>Vos données restent sur cet ordinateur. Vous pouvez passer chaque étape et reprendre la configuration depuis Aide ou Paramètres. Pour retrouver une saisie après restauration d’une sauvegarde, enregistrez sa fiche dans l’assistant avant de créer l’archive.</p>
       </>}
       {kind && <>
         {step === 3 && <div className="module-tabs" aria-label="Type de compte" role="group">

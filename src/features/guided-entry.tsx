@@ -283,7 +283,7 @@ export default function GuidedEntry({ kind, registry, date, displayCurrency, dra
     return select('ownerId', required ? 'Propriétaire unique (100 %)' : 'Propriétaire unique (facultatif)', ownerOptions, {
       required, empty: required ? 'Choisir le titulaire…' : 'À renseigner plus tard',
       hint: required
-        ? 'Choisissez la personne ou la société qui détient seule les droits de propriété et les droits financiers. Pour une détention partagée, utilisez les réglages avancés.'
+        ? 'Choisissez la personne ou la société qui détient seule les droits de propriété et les droits financiers. Pour une détention partagée, créez le bien et ses droits dans « Patrimoine », puis rattachez-le depuis « Options avancées » de la rubrique concernée.'
         : 'Indiquez le propriétaire seulement s’il détient seul les droits de propriété et les droits financiers. Une détention partagée peut être renseignée plus tard.',
     });
   }
@@ -311,7 +311,7 @@ export default function GuidedEntry({ kind, registry, date, displayCurrency, dra
                 <input id={`${id}-legal`} aria-describedby={`${id}-legal-help`} inputMode="decimal" maxLength={16}
                   value={row.legalPercent} onChange={event => updateOwner(row.id, 'legalPercent', event.currentTarget.value)} />
               </Field>
-              <Field id={`${id}-economic`} label="Part des droits financiers (%)" hint="Facultatif. Part des bénéfices revenant à l’associé.">
+              <Field id={`${id}-economic`} label="Part des droits financiers (%)" hint="Facultatif. Part de la valeur de la société qui revient à l’associé dans le bilan patrimonial.">
                 <input id={`${id}-economic`} aria-describedby={`${id}-economic-help`} inputMode="decimal" maxLength={16}
                   value={row.economicPercent} onChange={event => updateOwner(row.id, 'economicPercent', event.currentTarget.value)} />
               </Field>

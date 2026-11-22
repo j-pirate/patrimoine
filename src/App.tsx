@@ -225,6 +225,10 @@ export default function App() {
     else if (sections.some(([id]) => id === next)) navigate(next as Page);
   };
   function followTour(destination: TourDestination) {
+    if (destination === 'exchange') {
+      navigate('cash', 'exchange');
+      return;
+    }
     if (destination === 'property' || destination === 'rentals') {
       navigate('property');
       setEstateStart(current => ({ tab: destination === 'rentals' ? 'leases' : 'properties', revision: current.revision + 1 }));
@@ -311,7 +315,7 @@ export default function App() {
       </div>
     </div>
     {status && registry && !status.recovery_required && <Onboarding status={status} registry={registry} openRequested={onboardingRequest} onSaved={afterMutation} onComplete={() => navigate('overview')} onDiscover={() => { navigate('overview'); setTourStep('overview'); }} />}
-    {tourStep && <Suspense fallback={<p role="status">Ouverture de l’aide illustrée…</p>}><DiscoveryTour key={tourStep} initialStep={tourStep} onClose={() => setTourStep(null)} onNavigate={followTour} /></Suspense>}
+    {tourStep && <Suspense fallback={<p role="status">Ouverture de l’aide illustrée…</p>}><DiscoveryTour key={tourStep} initialStep={tourStep} cashSection={page === 'cash' ? cashSection : undefined} onClose={() => setTourStep(null)} onNavigate={followTour} /></Suspense>}
   </>;
 }
 
@@ -436,5 +440,5 @@ function SettingsPage({ draft, onDraftChange, onSaved, onBusyChange }: { draft: 
     catch (reason) { setError(errorMessage(reason)); }
     finally { setSaving(false); }
   }
-  return <section className="card form-card"><h2>Préférences de votre espace</h2><p className="muted">Ces réglages sont conservés dans votre base locale et inclus dans les sauvegardes.</p>{error && <Notice kind="error">{error}</Notice>}{message && <Notice kind="success">{message}</Notice>}{loading ? <p role="status">Chargement des paramètres…</p> : settingsLoaded && <form onSubmit={event => { void submit(event); }} aria-busy={saving}><fieldset disabled={saving}><label htmlFor="workspace-name">Nom de l’espace familial</label><input id="workspace-name" required maxLength={100} value={settings.workspace_name} onChange={event => { const workspace_name = event.currentTarget.value; const next = { ...settings, workspace_name }; setSettings(next); onDraftChange(next); }} autoComplete="organization" /><label htmlFor="display-currency">Devise d’affichage préférée</label><select id="display-currency" aria-describedby="currency-help" value={settings.display_currency} onChange={event => { const display_currency = event.currentTarget.value as Settings['display_currency']; const next = { ...settings, display_currency }; setSettings(next); onDraftChange(next); }}>{displayCurrencies.map(currency => <option key={currency}>{currency}</option>)}</select><p id="currency-help" className="field-hint">Cette préférence est conservée pour votre espace. Les vues consolidées restent en EUR ; les saisies et leurs sources conservent leur devise d’origine.</p><div className="fixed-setting"><span>Devise de consolidation</span><strong>EUR</strong></div><button type="submit" className="button" disabled={!settings.workspace_name.trim() || saving}>{saving ? 'Enregistrement…' : 'Enregistrer les paramètres'}</button></fieldset></form>}</section>;
+  return <section className="card form-card"><h2>Préférences de votre espace</h2><p className="muted">Ces réglages sont conservés dans votre base locale et inclus dans les sauvegardes.</p>{error && <Notice kind="error">{error}</Notice>}{message && <Notice kind="success">{message}</Notice>}{loading ? <p role="status">Chargement des paramètres…</p> : settingsLoaded && <form onSubmit={event => { void submit(event); }} aria-busy={saving}><fieldset disabled={saving}><label htmlFor="workspace-name">Nom de l’espace familial</label><input id="workspace-name" required maxLength={100} value={settings.workspace_name} onChange={event => { const workspace_name = event.currentTarget.value; const next = { ...settings, workspace_name }; setSettings(next); onDraftChange(next); }} autoComplete="organization" /><label htmlFor="display-currency">Devise d’affichage préférée</label><select id="display-currency" aria-describedby="currency-help" value={settings.display_currency} onChange={event => { const display_currency = event.currentTarget.value as Settings['display_currency']; const next = { ...settings, display_currency }; setSettings(next); onDraftChange(next); }}>{displayCurrencies.map(currency => <option key={currency}>{currency}</option>)}</select><p id="currency-help" className="field-hint">Ce réglage présélectionne la devise des saisies guidées. Les vues consolidées s’expriment en EUR. Chaque montant conserve sa devise d’origine.</p><div className="fixed-setting"><span>Devise de consolidation</span><strong>EUR</strong></div><button type="submit" className="button" disabled={!settings.workspace_name.trim() || saving}>{saving ? 'Enregistrement…' : 'Enregistrer les paramètres'}</button></fieldset></form>}</section>;
 }

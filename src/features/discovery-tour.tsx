@@ -2,7 +2,12 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import './discovery-tour.css';
 
 export type TourStepId = 'overview' | 'family' | 'property' | 'rentals' | 'bank' | 'metals' | 'company' | 'backup';
-export type TourDestination = Exclude<TourStepId, 'company'> | 'companies';
+export type TourDestination = Exclude<TourStepId, 'company'> | 'companies' | 'cash' | 'exchange';
+
+const cashActions = {
+  cash: { destination: 'cash', action: 'Ouvrir les caisses physiques' },
+  exchange: { destination: 'exchange', action: 'Ouvrir les taux et conversions' },
+} as const;
 
 interface TourStep {
   id: TourStepId;
@@ -38,7 +43,7 @@ const steps: TourStep[] = [
     description: 'Vous pouvez créer la fiche depuis « Immobilier et loyers » et compléter les autres informations plus tard.',
     instructions: [
       'Cliquez sur « Ajouter un bien immobilier ». Renseignez le nom, le type, le pays et l’état du bien. Indiquez la ville et l’estimation si vous les connaissez.',
-      'Choisissez un propriétaire unique uniquement s’il détient la totalité des droits. Pour une propriété partagée, ouvrez le registre patrimonial depuis les options du bien après l’ajout.',
+      'Choisissez un propriétaire unique uniquement s’il détient la totalité des droits. Pour une propriété partagée, enregistrez le bien avec le propriétaire à renseigner plus tard. Dans « Gérer les fiches et les droits d’un bien déjà enregistré », cliquez sur « Ouvrir le registre patrimonial », puis sur « Attribuer une propriété ».',
       'Enregistrez le bien puis cliquez sur « Voir » dans « Biens et unités » pour retrouver sa fiche.',
     ],
     illustration: 'Le formulaire d’un bien, le propriétaire et l’accès à la fiche enregistrée.', action: 'Ouvrir l’immobilier',
@@ -47,7 +52,8 @@ const steps: TourStep[] = [
     id: 'rentals', destination: 'rentals', title: 'Gérer les loyers',
     description: 'Le bail décrit la location. Les échéances sont les sommes attendues. Les paiements correspondent à l’argent reçu.',
     instructions: [
-      'Après avoir ajouté une unité à votre bien et créé la fiche du locataire, ouvrez « Baux et échéances ». Ajoutez le bail, puis ses conditions de loyer et de charges.',
+      'Dans « Biens et unités », utilisez « Ajouter une unité » pour le logement ou le local. Pour une personne extérieure à la famille, créez sa fiche avec « Famille », puis « Créer une personne ».',
+      'Dans « Baux et échéances », cliquez sur « Ajouter un bail », puis sur « Ajouter des conditions de bail » pour fixer le loyer et les charges.',
       'Cliquez sur « Générer les échéances », choisissez le bail et la période à préparer.',
       'Dans « Paiements et dépenses », utilisez « Enregistrer un paiement » puis « Affecter un paiement » pour indiquer les échéances réglées.',
     ],
@@ -55,10 +61,11 @@ const steps: TourStep[] = [
   },
   {
     id: 'bank', destination: 'bank', title: 'Ajouter un compte bancaire',
-    description: 'Le solde de départ correspond à l’argent sur le compte au premier jour du suivi.',
+    description: 'Le solde de départ est le montant présent sur le compte ou dans la caisse au premier jour du suivi.',
     instructions: [
-      'Cliquez sur « Ajouter un compte bancaire ». Saisissez le nom du compte, son pays et son solde de départ dans la devise du compte. Choisissez son titulaire.',
+      'Cliquez sur « Ajouter un compte bancaire ». Saisissez le nom du compte, son pays et son solde de départ dans la devise du compte. Choisissez son propriétaire unique.',
       'Enregistrez le compte. Dans la liste, utilisez « Voir les mouvements » pour retrouver les entrées, les sorties et les virements.',
+      'Dans « Espèces et devises », ouvrez « Caisses physiques » et choisissez « Ajouter une réserve d’espèces » pour suivre de l’argent liquide. Dans « Taux et conversions », utilisez « Ajouter un taux » pour enregistrer un cours de change daté.',
     ],
     illustration: 'La devise du solde et les actions de consultation du compte.', action: 'Ouvrir les comptes bancaires',
   },
@@ -84,7 +91,7 @@ const steps: TourStep[] = [
     id: 'backup', destination: 'backup', title: 'Sauvegarder ses données',
     description: 'Une sauvegarde crée une copie du coffre. Une restauration remplace le coffre actuel par le contenu d’une archive après vérification et confirmation.',
     instructions: [
-      '« Créer une sauvegarde complète » produit une archive ZIP avec l’historique et les documents originaux.',
+      '« Créer une sauvegarde complète » produit une archive ZIP avec l’historique et les documents originaux. Les fiches enregistrées dans l’assistant y figurent. Ses brouillons et sa progression restent dans le coffre local d’origine.',
       'Exportez un classeur XLSX pour consulter les données dans un tableur, ou une archive CSV intégrale pour conserver aussi les originaux et pouvoir reconstruire le coffre.',
       'Pour restaurer, choisissez une sauvegarde à analyser. Lisez le résumé avant de confirmer le remplacement. Vous pouvez aussi conserver une copie du coffre actuel.',
     ],
@@ -94,13 +101,15 @@ const steps: TourStep[] = [
 
 const illustrations = import.meta.glob<string>('./discovery-screens/*.webp', { eager: true, import: 'default', query: '?url' });
 
-export default function DiscoveryTour({ initialStep, onClose, onNavigate }: {
+export default function DiscoveryTour({ initialStep, cashSection, onClose, onNavigate }: {
   initialStep: TourStepId;
+  cashSection?: keyof typeof cashActions;
   onClose: () => void;
   onNavigate: (destination: TourDestination) => void;
 }) {
   const [index, setIndex] = useState(() => Math.max(0, steps.findIndex(step => step.id === initialStep)));
   const step = steps[index];
+  const { destination, action } = step.id === 'bank' && cashSection ? cashActions[cashSection] : step;
   const last = index === steps.length - 1;
   const label = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -164,8 +173,8 @@ export default function DiscoveryTour({ initialStep, onClose, onNavigate }: {
       <button type="button" className="text-button discovery-destination" onClick={() => {
         navigating.current = true;
         onClose();
-        onNavigate(step.destination);
-      }}>{step.action}</button>
+        onNavigate(destination);
+      }}>{action}</button>
       <button type="button" className="button secondary" disabled={index === 0} onClick={() => setIndex(index - 1)}>Précédent</button>
       <button type="button" className="button" onClick={last ? onClose : () => setIndex(index + 1)}>{last ? 'Terminer' : 'Suivant'}</button>
     </footer>

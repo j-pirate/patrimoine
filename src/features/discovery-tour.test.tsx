@@ -5,14 +5,14 @@ import { describe, expect, it, vi } from 'vitest';
 import DiscoveryTour from './discovery-tour';
 import type { TourDestination, TourStepId } from './discovery-tour';
 
-function setup(initialStep: TourStepId = 'overview') {
+function setup(initialStep: TourStepId = 'overview', cashSection?: 'cash' | 'exchange') {
   const user = userEvent.setup();
   const selectDestination = vi.fn<(destination: TourDestination) => void>();
   function Harness() {
     const [open, setOpen] = useState(false);
     return <>
       <main><h1 tabIndex={-1}>Aide</h1><button onClick={() => setOpen(true)}>Découvrir Patrimoine</button></main>
-      {open && <DiscoveryTour initialStep={initialStep} onClose={() => setOpen(false)} onNavigate={selectDestination} />}
+      {open && <DiscoveryTour initialStep={initialStep} cashSection={cashSection} onClose={() => setOpen(false)} onNavigate={selectDestination} />}
     </>;
   }
   const view = render(<StrictMode><Harness /></StrictMode>);
@@ -73,6 +73,17 @@ describe('Découvrir Patrimoine', () => {
     expect(selectDestination).toHaveBeenCalledExactlyOnceWith('backup');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
+  });
+
+  it.each([
+    ['cash', 'Ouvrir les caisses physiques'],
+    ['exchange', 'Ouvrir les taux et conversions'],
+  ] as const)('ramène au bon onglet Espèces et devises (%s)', async (cashSection, label) => {
+    const { user, open, selectDestination } = setup('bank', cashSection);
+    const modal = within(await open());
+    expect(modal.getByText(/Ajouter une réserve d’espèces/)).toHaveTextContent('Ajouter un taux');
+    await user.click(modal.getByRole('button', { name: label }));
+    expect(selectDestination).toHaveBeenCalledExactlyOnceWith(cashSection);
   });
 
   it('embarque huit illustrations différentes et indique leurs données fictives', async () => {
