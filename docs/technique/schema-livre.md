@@ -32,3 +32,9 @@
 Les migrations 0001–0006 sont immuables. L’ouverture et la restauration contrôlent l’ancien schéma, migrent une copie puis activent une nouvelle génération. Les tests de [migration](../../crates/infrastructure/tests/registry_migrations.rs) comparent des schémas réels et conservent les sources. Cette page ne propose aucune modification de leur DDL.
 
 Les identifiants ADR et les sections de mise en œuvre renvoient au [registre des décisions](decisions-architecture.md). Les dispositions initiales remplacées restent lisibles dans le catalogue, avec leurs limites locales et dans la [matrice de réception](../projet/matrice-reception.md).
+
+## Saisies guidées et assistant
+
+`create_guided_family`, `create_guided_property`, `create_guided_account`, `create_guided_metal` et `create_guided_company` réutilisent les écritures du schéma 6. La commande enregistre les fiches et relations dans un seul changement SQLite. `change_sets.command_id` identifie la tentative. L’événement `guided_entry_created` dans `audit_events` lie l’objet créé à une empreinte de la demande. Une relance identique retrouve cet objet et une relance avec des valeurs différentes sous le même identifiant est refusée. [Implémentation Rust](../../crates/infrastructure/src/guided.rs) · [Tests d’intégration](../../crates/infrastructure/tests/guided_store.rs)
+
+`read_onboarding_state` et `write_onboarding_state` lisent et écrivent le fichier JSON local de la génération active, avec une limite de 512 Kio. Le fichier contient l’étape, les brouillons et le récapitulatif de l’assistant. Cet état reste local à sa génération, hors des archives de portabilité. Les sauvegardes SQLite et les exports reprennent les fiches validées. [État de l’assistant](../../src/features/onboarding.tsx) · [Qualification 0.2.0](../projet/ergonomie-0.2.0.md)

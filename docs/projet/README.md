@@ -1,14 +1,17 @@
 # Suivi du projet
 
-Exigences, avancement et propositions. Une amélioration envisagée n'est pas nécessairement implémentée.
+## État de livraison
 
-- [Cahier des charges](cahier-des-charges.md)
 - [État d'avancement et limites](avancement.md)
 - [Matrice des exigences et du périmètre reçu](matrice-reception.md)
-- [Rapport de revue](revue-ameliorations.md)
-- [Suivi des corrections](suivi-corrections.md)
-- [Validation de Patrimoine 0.1.2](validation-corrections-0.1.2.md)
-- [Refonte de l’ergonomie de Patrimoine 0.2.0](ergonomie-0.2.0.md)
+- [Pages de téléchargement et preuves par version](../../distribution/README.md)
+
+## Historique des décisions et des corrections
+
+- [Refonte de l’ergonomie et validation de Patrimoine 0.2.0](ergonomie-0.2.0.md)
+- [Correctifs de Patrimoine 0.1.2](suivi-corrections.md) et [validation du paquet](validation-corrections-0.1.2.md)
+- [Constats de la revue d’origine](revue-ameliorations.md)
+- [Cahier des charges d’origine](cahier-des-charges.md)
 - [Plan initial de validation](plan-validation-initial.md)
 
 [Retour à l'index de la documentation](../README.md)

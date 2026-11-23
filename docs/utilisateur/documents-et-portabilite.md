@@ -17,7 +17,7 @@ Les opérations de **Sauvegarde et export** portent toujours sur l’intégralit
 
 Ouvrez **Outils et réglages → Documents**. Vous pouvez ouvrir **Ajouter une description à l’import** pour renseigner le champ facultatif avant de choisir **Importer un document**. Patrimoine copie le fichier dans le coffre. Vous pourrez le retrouver même si le fichier source a été déplacé.
 
-La bibliothèque présente les documents connus à K. Utiliser la recherche dans le nom, la description ou le type ; les filtres de statut, de type d’objet et d’objet associé permettent de retrouver les pièces. Le sélecteur global de membre ne masque pas automatiquement une partie de cette bibliothèque. Les filtres d’association ne retiennent que les liens applicables à D.
+La bibliothèque présente les documents connus à K. Utilisez la recherche dans le nom, la description ou le type du fichier. Ouvrez **Filtres d’association et de statut** pour retrouver une pièce archivée ou liée à un objet. La bibliothèque reste accessible dans son ensemble quel que soit le membre sélectionné. Les filtres d’association ne retiennent que les liens applicables à D.
 
 Chaque fiche expose le nom original, le type, la taille, la description, le statut, la date d’ajout, les identifiants et le SHA-256. Deux documents logiques peuvent partager les mêmes octets ; le contenu physique est dédupliqué sans fusionner leurs descriptions ni leurs associations.
 
@@ -47,7 +47,7 @@ Dans **Outils et réglages → Historique**, les révisions documentaires et les
 
 ## Sauvegarder et restaurer SQLite
 
-Dans **Sauvegarde et export**, choisir **Créer une sauvegarde complète**. Le ZIP contient une base SQLite cohérente, autonome sans fichier WAL, tous les originaux référencés par les versions conservées, les métadonnées, associations, dictionnaire et empreintes. Les pièces archivées ou retirées et leurs anciennes versions font partie de la récupération.
+Dans **Sauvegarde et export**, choisissez **Créer une sauvegarde complète**. Le ZIP contient une base SQLite cohérente, autonome sans fichier WAL, tous les originaux référencés par les versions conservées, les métadonnées, associations, dictionnaire et empreintes. Les pièces archivées ou retirées et leurs anciennes versions font partie de la récupération. Pour transférer un coffre, enregistrez les fiches encore en brouillon dans l’assistant avant de créer l’archive. [Brouillons de la configuration](premiers-pas.md#ouvrir-lapplication-pour-la-première-fois)
 
 Pour restaurer, choisir **Choisir une sauvegarde à analyser**. Vérifier le résumé, puis confirmer le remplacement ou **Annuler**. L’analyse seule ne modifie pas le coffre actif. Les archives anciennes des schémas 1 à 5 sont mises à niveau dans une copie vers le schéma courant 6 ; leur source reste intacte.
 

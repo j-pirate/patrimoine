@@ -6,18 +6,18 @@ L’application travaille sur une base commune. Une vue individuelle est une sé
 
 ## Membres, contacts et droits
 
-1. Dans **Famille**, choisissez **Ajouter un membre de la famille** pour créer sa fiche et commencer à suivre ses biens. Le formulaire **Créer une personne** sert aussi aux contacts extérieurs à la famille, par exemple un copropriétaire ou un locataire.
+1. Dans **Famille**, choisissez **Ajouter un membre de la famille** pour créer sa fiche et commencer à suivre ses biens. Pour un contact extérieur, par exemple un copropriétaire ou un locataire, utilisez **Créer une personne**. Pour retrouver sa fiche, ouvrez **Filtres et options d’affichage** et cochez **Inclure les personnes extérieures à la famille**.
 2. Dans **Périodes d’appartenance à la famille**, modifiez les dates d’inclusion lorsque nécessaire. La date de fin est exclue. Une fin au 1er juillet signifie que la personne est encore incluse le 30 juin, puis exclue le 1er juillet. Plusieurs périodes non chevauchantes sont possibles.
 3. Dans **Autres biens et dettes → Sociétés**, choisissez **Ajouter une société**, puis renseignez ses associés ou ajoutez des participations datées. Le propriétaire d’une société peut être une personne ou une autre société. Précisez séparément les droits juridiques, économiques et de vote.
-4. Définir pour chaque société sa **méthode datée**. Le mode détaillé retient ses sous-jacents ; le mode global retient une estimation nette des capitaux propres et s’arrête sur ce chemin. La couverture et la responsabilité des associés sont des déclarations explicites, jamais déduites d’une table vide.
-5. Dans **Autres biens et dettes → Patrimoine**, ajouter les droits des copropriétaires ou créer un bien sans rubrique dédiée. Pour un bien immobilier, un compte ou un lot de métal, commencez dans la rubrique correspondante.
+4. Dans **Fiches et participations → Options avancées de consolidation et de valorisation**, choisissez **Définir une méthode**. Le mode détaillé retient les biens et dettes sous-jacents. Le mode global retient une estimation nette des capitaux propres. Renseignez la couverture et la responsabilité des associés si elles sont connues.
+5. Dans **Autres biens et dettes → Patrimoine → Propriétaires et droits**, choisissez **Attribuer une propriété** pour ajouter la part connue d’un copropriétaire. Pour un bien immobilier, un compte ou un lot de métal, créez d’abord le bien dans sa rubrique.
 6. Choisir le périmètre familial ou individuel, puis **Contrôler les attributions**. **Date et historique** permet de changer la date de référence. Les sources des droits et estimations sont consultables pour chaque contribution.
 
 Les filtres de gestion permettent d’afficher l’ensemble du registre, toutes les périodes ou les fiches archivées. Ils facilitent la saisie d’un futur droit ou d’un actif pas encore attribué. Le calcul reste effectué côté Rust avec le contexte sélectionné, indépendamment du filtre visuel de gestion.
 
 ## Droits exacts et données inconnues
 
-Les droits se saisissent sous forme de fraction : 50 % = `1/2`, 30 % = `3/10`, un tiers = `1/3`. Une fraction non réduite, telle que `50/100`, est réduite exactement par Rust avant stockage. Numérateur et dénominateur doivent être des entiers ; un dénominateur nul ou une fraction supérieure à un sont refusés.
+Dans le registre, les droits se saisissent sous forme de fractions. Par exemple, 50 % = `1/2`, 30 % = `3/10` et un tiers = `1/3`. Une fraction non réduite, telle que `50/100`, est réduite exactement avant stockage. Le numérateur et le dénominateur sont des entiers. Le dénominateur doit être strictement positif et la fraction doit être comprise entre zéro et un. Dans le formulaire guidé **Ajouter une société**, les parts se saisissent en pourcentage. Pour saisir exactement un tiers, utilisez **Ajouter une participation** dans les **Fiches et participations**.
 
 « Inconnu », `0/1` et `1/1` sont trois valeurs distinctes. Le droit économique n’est pas copié automatiquement depuis le titre juridique ou les votes. Si les détenteurs connus ne couvrent pas 100 %, le reliquat demeure inconnu ; pour un tiers identifié, créer réellement sa fiche et son droit. Les cycles et les droits incohérents sont refusés sur toutes les périodes affectées, y compris dans le passé ou le futur.
 

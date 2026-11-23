@@ -1,6 +1,6 @@
 # Documents, export, sauvegarde et restauration
 
-Statut : proposition de conception de phase 1. Aucun mécanisme décrit ici n’est encore implémenté ou validé par un test logiciel. Les noms des tables suivent le [modèle relationnel](modele-relationnel.md).
+Cette proposition a été rédigée en phase 1 pendant la conception. Les noms de tables suivent le modèle relationnel initial. Pour utiliser la sauvegarde, les exports et la restauration livrés, ouvrez le guide d’utilisation. [Guide des documents et de la portabilité](../utilisateur/documents-et-portabilite.md) · [Correspondance du schéma livré](schema-livre.md) · [Modèle initial](modele-relationnel.md)
 
 ## 1. Contrat de récupération
 

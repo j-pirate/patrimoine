@@ -1,8 +1,16 @@
 # Avancement du projet
 
-Mis à jour le 13 novembre 2026, Europe/Paris.
+## Versions publiées après le plan initial
 
-Lecture de réception actualisée le 20 novembre : la [matrice des exigences](matrice-reception.md) conserve les limites et les reliquats, notamment le pont intermodules et les cibles de qualification partiellement atteintes. Les phases « implémentées » ci-dessous décrivent leur périmètre livré, sans clore ces reliquats. Les [campagnes et identités](../historique/campagnes-validation.md) distinguent chaque programme testé.
+- **0.2.1** précise l’aide dans l’application, met les guides en accord avec les parcours et distingue les preuves de chaque version. [Téléchargement et validation](../../distribution/0.2.1-popos22.04/README.md)
+- **0.2.0** simplifie la navigation et l’ajout des premières fiches. Elle ajoute l’assistant facultatif et le tour illustré hors ligne. La qualification de l’AppImage couvre notamment l’ouverture d’un coffre de 0.1.2. [Refonte et validation](ergonomie-0.2.0.md)
+- **0.1.2** intègre les corrections issues de la revue, avec une AppImage qualifiée sur Ubuntu 22.04. [Suivi des corrections](suivi-corrections.md) · [Validation de 0.1.2](validation-corrections-0.1.2.md)
+
+La matrice de réception du 20 novembre 2026 recense notamment le pont intermodules partiel et les cibles de qualification partiellement atteintes. [Matrice de réception](matrice-reception.md) · [Téléchargements par version](../../distribution/README.md)
+
+## Historique du plan initial
+
+Les étapes suivantes retracent le développement jusqu’à la qualification du 13 novembre 2026. L’inventaire des campagnes identifie le programme testé pour chaque résultat. [Campagnes et identités](../historique/campagnes-validation.md)
 
 ## Conception livrée — phase 1
 
@@ -155,7 +163,7 @@ Les indicateurs de gestion d’une société et les revenus locatifs gardent leu
 - Budgets de portabilité adaptés au jeu documentaire prévu : 11 000 entrées ZIP et manifeste de 4 Mio, base SQLite canonique de 256 Mio, autres fichiers de 128 Mio et total décompressé de 512 Mio ; les contrôles de chemin, empreinte et intégrité restent appliqués.
 - Guide utilisateur d’installation, mise à jour et récupération SQLite/CSV autonome, en complément des guides métier des phases précédentes.
 
-Les [preuves de phase 10](../historique/validation-phase-10.md), le [guide Linux](../utilisateur/installation-linux.md) et la [revue de sécurité](../technique/revue-securite.md) donnent le périmètre de cette qualification locale. Les archives, formats et schéma restent ceux déjà livrés ; aucune publication distante n’est effectuée.
+La phase 10 a qualifié localement les candidats Debian 13. La publication et les qualifications des paquets suivants figurent dans les pages de distribution. [Qualification de phase 10](../historique/validation-phase-10.md) · [Téléchargements par version](../../distribution/README.md)
 
 Les deux voies de récupération du grand coffre préservent les 773 124 lignes et 10 000 originaux. Ce profil reste toutefois lent : la cible provisoire de deux secondes n’est pas atteinte et le tableau de bord dépasse 120 secondes, soit 14 opérations abouties sur 15. Les deux avertissements de dépendances amont restent ouverts et documentés.
 
@@ -173,7 +181,7 @@ Les deux voies de récupération du grand coffre préservent les 773 124 lignes 
 | 9 — Tableaux de bord | Implémentée, voir preuves de validation | Vues famille/membre/société, répartitions, historique, alertes et rapports fondés sur les moteurs réels |
 | 10 — Livraison Linux | Qualification locale, voir résultats et limites | Paquet, récupération, remplacement du programme, mesures et revues documentés |
 
-## Vérification de ce lot
+## Rapports du plan initial
 
 Phase 1 : contrôles documentaires, couverture du cahier des charges, cohérence des conventions et références. Les scénarios des modules à venir restent planifiés ; ceux du moteur de phase 3 ont désormais été exécutés.
 
@@ -193,8 +201,8 @@ Phase 8 : les commandes, résultats et limites de cette version figurent dans [l
 
 Phase 9 : les commandes, résultats et limites figurent dans [la validation des tableaux de bord](../historique/validation-phase-9.md). Le [guide](../utilisateur/tableaux-de-bord.md) précise les filtres, les répartitions après éliminations, les historiques à K et le rapport de consultation.
 
-Phase 10 : les commandes, résultats et limites actuels figurent dans [la qualification Linux](../historique/validation-phase-10.md). Le [guide d’installation et de récupération](../utilisateur/installation-linux.md) décrit l’utilisation du paquet, les données XDG, les mises à jour manuelles et les procédures de secours. La [revue de sécurité](../technique/revue-securite.md) expose les contrôles des capacités et dépendances.
+Pour la phase 10, le rapport de qualification réunit les commandes, les résultats et les limites de la campagne. Le guide d’installation détaille l’usage du paquet, les données XDG et les procédures de secours. [Qualification Linux historique](../historique/validation-phase-10.md) · [Installation et récupération](../utilisateur/installation-linux.md) · [Revue de sécurité](../technique/revue-securite.md)
 
 ## Suite du projet
 
-Conserver les scénarios de non-régression, les procédures de récupération et les notices lors des mises à jour. Traiter les retours d’usage et qualifier explicitement les postes, volumes ou fonctionnalités supplémentaires avant d’élargir les engagements. Les limites métier et de qualification décrites dans les guides restent applicables ; aucune nouvelle phase fonctionnelle n’est présumée après le plan initial.
+La matrice de réception recense les limites métier et de qualification héritées du plan initial. Chaque livraison précise les configurations et jeux de données effectivement vérifiés. [Matrice de réception](matrice-reception.md) · [Portée des campagnes](../historique/campagnes-validation.md)

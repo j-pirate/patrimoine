@@ -6,7 +6,7 @@ La fiche d’Immobilier et l’élément de **Patrimoine** décrivent le même b
 
 ## Décrire le bien et ses unités
 
-Dans **Immobilier et loyers**, choisissez **Ajouter un bien immobilier**. Le nom, le type, le pays et la situation suffisent pour commencer. Vous pouvez ajouter la ville, une estimation et un propriétaire unique. Pour compléter l’adresse, la surface et les périodes, retrouvez la fiche dans **Biens et unités**, puis choisissez **Modifier**. Une surface inconnue reste vide. Si le bien figure déjà dans **Patrimoine**, ouvrez **Gérer les fiches et les droits d’un bien déjà enregistré**, puis **Ajouter une fiche immobilière** pour le rattacher à sa fiche existante.
+Dans **Immobilier et loyers**, choisissez **Ajouter un bien immobilier**. Renseignez le nom, le type, le pays et l’**État du bien**. Vous pouvez ajouter la ville, une estimation dans sa devise et un propriétaire unique. Pour compléter l’adresse, la surface et les périodes, retrouvez la fiche dans **Biens et unités**, puis choisissez **Modifier**. Une surface inconnue reste vide. Si le bien figure déjà dans **Patrimoine**, ouvrez **Gérer les fiches et les droits d’un bien déjà enregistré**, puis **Ajouter une fiche immobilière** pour le rattacher à sa fiche existante.
 
 **Ajouter une unité** décrit un logement, local ou lot technique dans le bien : référence unique dans ce bien, nom, surface éventuelle, période de suivi et disponibilité déclarée. Un bien simple peut avoir une unité couvrant l’ensemble du bien. Pour des lots juridiquement valorisés et cessibles séparément, créer des actifs immobiliers distincts ; ne pas valoriser simultanément un immeuble entier et ses lots pour les mêmes surfaces.
 
@@ -35,7 +35,7 @@ Une correction de cession conserve ses anciennes versions. Corriger sa date doit
 
 Dans **Baux et échéances**, choisissez **Ajouter un bail**, puis l’unité et le locataire. Pour préparer le logement, ouvrez **Biens et unités → Ajouter une unité**. Une personne extérieure à la famille peut être enregistrée depuis **Famille → Créer une personne**. Le locataire peut aussi être une société. Deux baux d’une même unité doivent couvrir des périodes distinctes. Un changement d’unité demande un nouveau contrat.
 
-Ajouter les **conditions de bail** : loyer hors charges, charges contractuelles, devise, fréquence, jour d’échéance, dépôt requis et période d’application. Le dépôt requis décrit le contrat ; il ne prouve pas qu’un dépôt a été reçu. Un bail conserve sa devise. Une révision de loyer se représente par des conditions successives avec des périodes sans chevauchement.
+Choisissez **Ajouter des conditions de bail** et renseignez le loyer hors charges, les charges contractuelles, la devise, la fréquence, le jour d’échéance, le dépôt requis et la période d’application. Le dépôt requis décrit le contrat. Un dépôt effectivement reçu s’enregistre séparément. Un bail conserve sa devise. Une révision de loyer se représente par des conditions successives avec des périodes sans chevauchement.
 
 **Générer les échéances** sélectionne les dates d’exigibilité dans `[début, fin)`, jusqu’à dix années par demande. Les périodes sont calendaires : mois, trimestres civils ou années civiles. Elles sont bornées par les dates du bail et des conditions, pas tronquées arbitrairement par la fenêtre demandée. Le premier et le dernier segment utilisent le prorata exact de leurs jours civils dans la période calendaire, avec un arrondi à la moitié au pair à l’unité monétaire de chaque échéance. Un jour 31 est ramené au dernier jour du mois concerné ; l’exigibilité reste dans le segment contractuel.
 
@@ -43,7 +43,7 @@ Une deuxième génération retrouve les mêmes clés et identités ; elle ne cr�
 
 ## Recevoir, affecter et rembourser un paiement
 
-Dans **Paiements et dépenses**, choisissez **Enregistrer un paiement** et indiquez le bail, le montant réellement reçu, la devise, la date, le bénéficiaire déclaré et la référence. Ce formulaire demande le motif pour lequel le paiement reste à rapprocher. Pour enregistrer ensemble le paiement et son écriture bancaire, utilisez **Comptes bancaires → Loyers et dépôts → Enregistrer un loyer en trésorerie**. [Saisie et rapprochement en trésorerie](comptes-et-financements.md)
+Dans **Paiements et dépenses**, choisissez **Enregistrer un paiement** et indiquez le bail, le montant réellement reçu, la devise, la date et le bénéficiaire déclaré. La référence du paiement est facultative. Le **Motif de non-rapprochement bancaire** explique pourquoi aucune ligne de compte n’est associée, par exemple pour un loyer reçu en espèces. Pour enregistrer ensemble le paiement et son écriture bancaire, utilisez **Comptes bancaires → Loyers et dépôts → Enregistrer un loyer en trésorerie**. [Saisie et rapprochement en trésorerie](comptes-et-financements.md#enregistrer-ensemble-la-source-et-sa-trésorerie)
 
 **Affecter un paiement** relie tout ou partie de cette réception à une échéance, sur la composante **loyer** ou **charges**. Un paiement peut couvrir plusieurs échéances ; une échéance peut recevoir plusieurs paiements. Le moteur refuse les dépassements du paiement disponible, du dû par composante et les devises incompatibles. Une avance non affectée reste visible ; elle ne solde pas automatiquement un loyer futur.
 

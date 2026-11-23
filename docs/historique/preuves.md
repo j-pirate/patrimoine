@@ -1,6 +1,6 @@
 # Index des preuves historiques
 
-Inventaire vérifié le 20 novembre 2026. Les rapports décrivent les campagnes à leur date ; cet inventaire n’est pas une nouvelle exécution des tests.
+Les pièces du plan initial ont été inventoriées le 20 novembre 2026. Chaque entrée de version publiée renvoie à sa propre qualification.
 
 Les pièces marquées **livrée dans le ZIP** sont des membres effectivement présents de l’[archive sources et documents 0.1.1](../../distribution/0.1.1/Patrimoine_0.1.1_sources-et-documents.zip). Télécharger le ZIP depuis GitHub puis ouvrir le chemin indiqué dans `Patrimoine_0.1.1/Preuves/`. Les ancres ci-dessous sont navigables sur GitHub ; les fichiers internes ne sont pas des fichiers isolés du dépôt. L’archive reste inchangée, avec ses anciennes copies documentaires. Ses empreintes sont dans [SHA256SUMS](../../distribution/0.1.1/SHA256SUMS).
 
@@ -15,6 +15,9 @@ La [matrice des campagnes](campagnes-validation.md) distingue chaque programme t
 | Phases 4 à 9, desktop | Livrées dans le ZIP | Dossiers `desktop-smoke.*` ci-dessous ; rapports, captures et inspections citées vérifiés. |
 | Phase 10, tests, AppImage, mise à jour, accessibilité, performances et sécurité | Livrées dans le ZIP | Pièces ci-dessous ; limites et échecs conservés dans le [rapport](validation-phase-10.md). |
 | Reconstruction Pop!_OS/Ubuntu du 14 novembre | Livrée dans le dépôt | [Validation](../../distribution/0.1.1-popos22.04/validation-popos22.04.json), [identité source](../../distribution/0.1.1-popos22.04/preuves/source-identity.json) et [preuves natives](../../distribution/0.1.1-popos22.04/preuves/native-appimage.json). Le `.deb` historique a été retiré ; ses preuves restent archivées. |
+| AppImage 0.1.2 pour Pop!_OS/Ubuntu | Livrée dans le dépôt | [Qualification](../../distribution/0.1.2-popos22.04/validation-popos22.04.json), [preuves](../../distribution/0.1.2-popos22.04/preuves) et [rapport](../projet/validation-corrections-0.1.2.md). |
+| AppImage 0.2.0 pour Pop!_OS/Ubuntu | Livrée dans le dépôt | [Qualification](../../distribution/0.2.0-popos22.04/validation-popos22.04.json), [preuves](../../distribution/0.2.0-popos22.04/preuves) et [rapport](../projet/ergonomie-0.2.0.md#phase-e--qualification-de-lappimage-020). |
+| AppImage 0.2.1 pour Pop!_OS/Ubuntu | Livrée dans le dépôt | [Qualification](../../distribution/0.2.1-popos22.04/validation-popos22.04.json) et [preuves](../../distribution/0.2.1-popos22.04/preuves). |
 | Commit/arbre source des campagnes anciennes, quand non enregistré | Non retrouvé dans les pièces de ces campagnes | Aucune identité de source n’est déduite d’une date, d’un résultat réussi ou d’une empreinte binaire. Voir la matrice des campagnes. |
 
 ## Pièces livrées dans le ZIP

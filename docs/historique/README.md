@@ -1,8 +1,15 @@
-# Archives de validation
+# Validations et archives
 
-Rapports conservés pour la traçabilité des phases passées. Ils ne remplacent pas les vérifications les plus récentes.
+## Rapports des versions publiées
 
-Les renvois des rapports passent par l’[index des preuves](preuves.md) : chaque pièce y est identifiée dans l’archive versionnée, dans le dépôt ou comme conservée seulement dans l’environnement. Les originaux desktop des phases 2/3 ne sont pas dans le ZIP publié. La [matrice des campagnes](campagnes-validation.md) précise les programmes et sources connus, et les limites de chaque validation.
+- [Patrimoine 0.2.1 et vérification de l’aide intégrée](../../distribution/0.2.1-popos22.04/README.md#vérifications)
+- [Patrimoine 0.2.0 et qualification de l’AppImage](../projet/ergonomie-0.2.0.md)
+- [Validation des corrections de Patrimoine 0.1.2](../projet/validation-corrections-0.1.2.md)
+- [Téléchargements et pièces par version](../../distribution/README.md)
+
+## Campagnes du plan initial
+
+L’index indique où trouver chaque pièce. Les originaux desktop des phases 2 et 3 sont répertoriés comme pièces conservées dans l’environnement de travail. La matrice identifie le programme, les sources connues et les limites de chaque campagne.
 
 - [Index des preuves et critères de réception](preuves.md)
 - [Identités et portée des campagnes](campagnes-validation.md)

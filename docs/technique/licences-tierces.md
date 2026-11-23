@@ -1,25 +1,26 @@
 # Licences et notices tierces
 
-Revue locale du **13 novembre 2026**, pour Patrimoine **0.1.1**, Linux x86_64 Debian 13. Les notices sont embarquées via la configuration de ressources Tauri : [NOTICE.txt](../../resources/notices/NOTICE.txt), [manifest.json](../../resources/notices/manifest.json) et les textes sous `resources/notices/LICENSES/`. Elles accordent les droits des composants concernés. Le code propre à l’application est désormais sous [GPL version 3](../../LICENSE) ; les anciennes notices `UNLICENSED` conservées dans les paquets qualifiés décrivent leur état de construction, sans attester une reconstruction depuis ce changement. Les constructions futures et leur collecte doivent reprendre la licence actuelle et contrôler la fraîcheur des notices.
+Le code de Patrimoine est sous GPL version 3. Les termes applicables aux composants tiers figurent dans les notices de chaque paquet, embarquées par Tauri. Les archives historiques conservent les notices de leur construction. [Licence de Patrimoine](../../LICENSE) · [Notices Ubuntu de l’AppImage 0.2.1](../../distribution/0.2.1-popos22.04/notices-ubuntu22.04.zip) · [Notices Debian de référence du dépôt](../../resources/notices/NOTICE.txt)
 
 ## Périmètre collecté
 
-| Ensemble | Composants | Méthode |
-|---|---:|---|
-| Cargo | 301 | Graphe Linux de production, compilation et macros procédurales, issu des métadonnées verrouillées ; les dépendances uniquement de test sont exclues. |
-| npm | 46 | Fermeture des dépendances de production de `package-lock.json`, y compris les paquets de types présents dans cette fermeture. |
-| Debian | 127 | Paquets identifiés pour les bibliothèques partagées réellement copiées dans l’AppDir ; correspondance par GNU build-id ou octets identiques, jamais par le seul nom du fichier. |
-| Runtime et lanceur AppImage | 8 | Type-2 runtime, musl, libfuse, squashfuse, zstd, zlib, mimalloc et AppRun ; ils complètent l’inventaire des `.so`, notamment pour le code lié statiquement. |
+| Ensemble | AppImage Ubuntu 0.2.0 | Inventaire Debian du dépôt | Méthode |
+|---|---:|---:|---|
+| Cargo | 301 | 301 | Graphe Linux de production, de compilation et des macros procédurales résolu depuis le verrou. |
+| npm | 46 | 46 | Dépendances de production retrouvées dans `package-lock.json`, y compris les paquets de types de cet ensemble. |
+| Paquets système | 113 | 127 | Bibliothèques partagées de l’AppDir identifiées par GNU build-id ou par comparaison des octets. |
+| Runtime et lanceur AppImage | 8 | 8 | Type-2 runtime, musl, libfuse, squashfuse, zstd, zlib, mimalloc et AppRun. |
+| **Total** | **468** | **482** | |
 
-Le manifeste contient **482 composants**, sans texte de licence manquant dans ce périmètre et sans bibliothèque partagée non identifiée dans l’AppDir examiné. Un composant de compilation ou de types répertorié n’est pas nécessairement présent dans le binaire final. Le manifeste enregistre les empreintes des deux lockfiles et des textes copiés. L’AppDir de référence utilisé pour identifier les bibliothèques est celui du prototype local 0.1.0. Le [contrôle d’extraction final](../historique/preuves.md#preuve-060) vérifie les 747 fichiers des notices dans l’AppImage 0.1.1 identifiée par son empreinte, avec ces 482 composants.
+Le manifeste embarqué associe l’inventaire aux empreintes des deux lockfiles et des textes copiés. Le contrôle d’extraction de 0.2.0 a vérifié les 734 fichiers de notices du paquet Ubuntu. Pour vérifier un paquet téléchargé, utiliser le manifeste et le contrôle associés à sa version. [Manifeste de construction 0.2.0](../../distribution/0.2.0-popos22.04/build-manifest.json) · [Contrôle d’extraction 0.2.0](../../distribution/0.2.0-popos22.04/preuves/extraction-check.json) · [Manifeste Debian du dépôt](../../resources/notices/manifest.json) · [Contrôle historique Debian 0.1.1](../historique/preuves.md#preuve-060)
 
-Les licences principales comprennent notamment MIT et Apache-2.0, BSD, Zlib, MPL-2.0 et les familles LGPL/GPL décrites dans les copyrights Debian. Les expressions exactes et éventuels choix de licences restent ceux des textes de chaque composant ; cette liste de familles ne les remplace pas.
+Les licences principales comprennent notamment MIT et Apache-2.0, BSD, Zlib, MPL-2.0 et les familles LGPL/GPL décrites dans les copyrights des paquets système. Pour identifier les termes d’un composant, consultez son fichier de licence dans les notices du paquet.
 
 ## Sources et limites de provenance
 
 Chaque crate dispose de son URL d’archive versionnée. Les quelques textes absents des archives publiées sont conservés sous `resources/licence-sources/` ; le [manifeste des sources de licence](../../resources/licence-sources/manifest.json) enregistre leur URL amont et leur SHA-256. Le texte générique MPL-2.0 manquant de `selectors` est copié sans modification depuis le fichier de licence de `cssparser` ; cette origine est indiquée. Aucun correctif local n’est appliqué au code de ces crates.
 
-Pour les paquets Debian, le manifeste conserve le nom et la version **du paquet source**, distincts de la version binaire après une reconstruction `+bN`, ainsi qu’un lien Debian Sources. Les copyrights complets des paquets et les textes communs Debian sont copiés. Ces liens et textes facilitent la recherche des sources ; ils ne constituent pas une archive de sources correspondantes préparée par le distributeur.
+Pour les paquets natifs, le manifeste conserve le nom et la version **du paquet source** ainsi qu’un lien vers Debian Sources ou Launchpad selon la distribution. Les copyrights complets des paquets et les textes de licence communs sont copiés. Ces références permettent de retrouver les sources du paquet.
 
 Le runtime officiel est épinglé par [fetch-appimage-runtime.sh](../../scripts/fetch-appimage-runtime.sh) au SHA-256 `617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46`. Son identifiant embarqué renvoie au commit `fedfad51acc2860b2916a1eef32ba4a500ff31ef` de `AppImage/type2-runtime`. Son Makefile, son environnement Alpine 3.21, ses téléchargements de dépendances et son patch libfuse sont conservés parmi les preuves. Le runtime annonce cinq bibliothèques dans sa licence ; `mimalloc`, également présent dans le Makefile et les chaînes du binaire, est ajouté explicitement.
 
@@ -41,4 +42,4 @@ Après installation des dépendances correspondant aux lockfiles et préparation
 python3 scripts/collect-third-party-licences.py --appdir /chemin/squashfs-root
 ```
 
-Le [collecteur](../../scripts/collect-third-party-licences.py) travaille sans réseau, vérifie les hashes des textes supplémentaires, contrôle l’identité du lanceur et refuse une modification de l’épingle du runtime sans nouvelle revue. Une nouvelle base Debian, un autre lanceur ou un nouveau runtime imposent d’actualiser les preuves. La vérification des avis de sécurité et ses deux avertissements Rust conservés sont décrits dans [24-revue-securite.md](revue-securite.md).
+Le collecteur travaille sans réseau, vérifie les empreintes des textes supplémentaires et contrôle l’identité du lanceur et du runtime épinglé. Produire l’inventaire sur la base Linux qui a fourni les bibliothèques du paquet. `scripts/build-ubuntu.sh` effectue cette collecte pendant la construction. Les contrôles d’avis de sécurité suivent leur propre calendrier. [Collecteur](../../scripts/collect-third-party-licences.py) · [Construction Ubuntu 22.04](developpement-linux.md#lancer-lapplication) · [Revue de sécurité](revue-securite.md)

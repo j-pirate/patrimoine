@@ -1,6 +1,6 @@
 # Développement et qualification Linux
 
-L’application desktop locale inclut les métiers des phases 2 à 7, le gestionnaire documentaire avec portabilité de phase 8 et les tableaux de bord de phase 9. La phase 10 ajoute la construction et la qualification de la livraison Linux, les mesures et les procédures d’installation/récupération. Les exports SQLite et CSV incluent les originaux et leurs historiques ; le XLSX sert à la consultation. Le bilan financier exige une couverture explicite et conserve les montants inconnus. Voir [l’avancement](../projet/avancement.md) et [la validation actuelle](../historique/validation-phase-10.md) pour les résultats réellement vérifiés ; les rapports des phases 2 à 9 conservent leurs preuves historiques.
+Ce guide couvre le développement local et la construction de l’AppImage. La page de chaque version indique la distribution de construction et les essais réalisés sur le paquet. [Versions et preuves de qualification](../../distribution/README.md)
 
 ## Outils et dépendances
 
@@ -9,7 +9,7 @@ L’application desktop locale inclut les métiers des phases 2 à 7, le gestion
 - Recharts **3.10.1**, compatible avec React 19, épinglé dans les dépendances npm et embarqué avec le module de tableau de bord ; aucun chargement distant à l’exécution.
 - Python **3.10 ou plus récent**, avec le module standard `sqlite3` lié à SQLite **3.37 ou plus récent**, pour les tests et l’outil indépendant de récupération CSV. Aucune dépendance Python externe n’est nécessaire à cet outil.
 - Linux avec GTK 3 et WebKitGTK 4.1, outils C/C++, `pkg-config` et ressources graphiques.
-- Plateforme de compilation et cible de qualification locale : Debian 13 x86_64. Le rapport actuel précise les conditions de lancement du paquet ; aucune compatibilité universelle avec les autres distributions ou anciennes glibc n’est présumée.
+- L’AppImage pour Pop!_OS 22.04 et Ubuntu 22.04 x86_64 est construite sur Ubuntu 22.04 avec glibc 2.35. Le cloud de développement Debian 13 permet de compiler et de tester le code. Dans ce cloud, utilisez un conteneur Ubuntu 22.04 pour construire et qualifier le paquet destiné à Pop!_OS 22.04. [Qualification 0.2.0](../../distribution/0.2.0-popos22.04/validation-popos22.04.json)
 
 Sur une machine Debian/Ubuntu administrée, installer avec le gestionnaire système : `build-essential`, `pkg-config`, `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `librsvg2-dev` et `patchelf`. Les noms exacts dépendent de la distribution. Installer Rust avec son gestionnaire officiel puis les dépendances npm avec `npm ci`.
 
@@ -41,13 +41,15 @@ cargo build -p patrimoine-desktop --features custom-protocol --locked
 ./target/debug/patrimoine
 ```
 
-Pour construire le paquet AppImage en mode release, après les vérifications et avec les outils GTK/WebKit et `patchelf` disponibles :
+Construire l’AppImage pour Pop!_OS 22.04 et Ubuntu 22.04 depuis un environnement **Ubuntu 22.04 x86_64**, après avoir installé les outils ci-dessus. Télécharger au préalable les dépendances Cargo pour cette cible. Une construction entièrement hors ligne suppose aussi que les outils de packaging et le runtime AppImage épinglé sont déjà en cache.
 
 ```bash
-bash scripts/build-linux.sh
+npm ci
+cargo fetch --locked --target x86_64-unknown-linux-gnu
+bash scripts/build-ubuntu.sh
 ```
 
-Le script ne publie aucun fichier. Les paquets et leurs métadonnées sont produits dans `target/release/bundle/appimage/`, avec `SHA256SUMS` et `build-manifest.json`. Les notices tierces sont intégrées aux ressources du paquet. Un exécutable de développement reste distinct de cette livraison. Le [guide Linux](../utilisateur/installation-linux.md) décrit installation, mise à jour et récupération ; le [rapport](../historique/validation-phase-10.md) conserve les essais du paquet et leurs limites.
+Le script produit le paquet dans `target/release/bundle/appimage/` avec `SHA256SUMS`, `build-manifest.json` et les notices embarquées. La construction sur Debian 13 utilise `bash scripts/build-linux.sh` et produit un paquet pour cette base système. [Installation et récupération](../utilisateur/installation-linux.md) · [Qualification historique sous Debian 13](../historique/validation-phase-10.md)
 
 ## Vérifier
 
@@ -55,7 +57,7 @@ Le script ne publie aucun fichier. Les paquets et leurs métadonnées sont produ
 bash scripts/check.sh
 ```
 
-Cette commande vérifie TypeScript, exécute les tests UI, construit l’interface, teste l’outil Python de récupération CSV, contrôle le format Rust, exécute les tests du workspace, lance Clippy et compile le desktop. Les tests utilisent des coffres temporaires ; aucune donnée personnelle n’est nécessaire. La CI Linux reprend ces vérifications.
+Cette commande vérifie TypeScript, exécute les tests UI, construit l’interface et contrôle le contrat entre les commandes Tauri et leurs appels TypeScript. Elle teste notamment les outils de récupération, de construction et de contrôle des notices. Elle vérifie le format Rust et exécute les tests du workspace, Clippy et la compilation desktop. Les scénarios métier utilisent des coffres temporaires. [Vérifications en CI Linux](../../.github/workflows/check.yml)
 
 Une session graphique Linux est requise pour lancer la fenêtre desktop. Un écran virtuel sert aux contrôles automatisés headless ; il ne remplace pas une qualification complète du paquet sur le poste de l’utilisateur.
 
@@ -68,6 +70,15 @@ bash scripts/test-desktop-cloud.sh
 Ce contrôle nécessite le démon Docker géré localement. Le script construit l’image Debian de test avec TLS vérifié et certificat monté temporairement, puis lance le binaire réel sous WebKitGTK. La phase d’exécution utilise `--network none`, un utilisateur non privilégié et un coffre temporaire sans données réelles. Le binaire, le pilote et le script sont montés en lecture seule. Les seuls fichiers conservés sont les artefacts synthétiques dans un nouveau dossier `.local/desktop-smoke.*` ignoré par Git.
 
 Le scénario exerce l’IPC, les paramètres via l’interface, les dialogues natifs de documents et de sauvegarde, puis l’analyse/confirmation de restauration. Le rapport JSON distingue les étapes réussies, échouées et non exécutées. Une capture d’écran est enregistrée. Les tests Rust restent la preuve des contrôles d’intégrité détaillés ; ce parcours vérifie leur intégration desktop. Xvfb est démarré directement car le script `xvfb-run` attendait un signal de disponibilité non transmis dans le conteneur imbriqué de cette session.
+
+Pour vérifier l’assistant et l’aide intégrée dans l’AppImage, exécuter les scénarios suivants dans une session de test X11 avec `WebKitWebDriver`, `tauri-driver` et `xdotool`. Pour reproduire la qualification hors ligne, exécuter la session dans un conteneur sans réseau. Chaque scénario ouvre un coffre temporaire.
+
+```bash
+APPIMAGE_EXTRACT_AND_RUN=1 python3 scripts/desktop-onboarding.py \
+  /chemin/absolu/Patrimoine.AppImage --artifacts .local/assistant-appimage
+APPIMAGE_EXTRACT_AND_RUN=1 python3 scripts/desktop-discovery.py \
+  /chemin/absolu/Patrimoine.AppImage --artifacts .local/tour-appimage
+```
 
 ## Outils de qualification complémentaires
 
@@ -106,7 +117,7 @@ Le [collecteur de notices](../../scripts/collect-third-party-licences.py) lit le
 
 ## Données et récupération
 
-Par défaut : `${XDG_DATA_HOME:-$HOME/.local/share}/patrimoine`. Les valeurs XDG relatives sont ignorées. Le dossier contient `CURRENT`, les générations SQLite/documents et les zones de préparation. Une deuxième instance sur le même coffre est refusée. Les fichiers originaux sont importés dans le coffre et ne dépendent plus de leur chemin source.
+Le coffre se trouve par défaut dans `${XDG_DATA_HOME:-$HOME/.local/share}/patrimoine`. Les valeurs XDG relatives sont ignorées. Le dossier contient `CURRENT`, les générations SQLite/documents et les zones de préparation. Une deuxième instance sur le même coffre est refusée. Les fichiers originaux sont importés dans le coffre et ne dépendent plus de leur chemin source. L’assistant conserve ses brouillons dans `onboarding.json` dans la génération active. Les sauvegardes SQLite et archives CSV reprennent les fiches enregistrées et les originaux. [Stockage des saisies guidées](schema-livre.md#saisies-guidées-et-assistant)
 
 Pour un essai isolé, passer un chemin absolu propre à cette commande, sans changer le répertoire personnel :
 

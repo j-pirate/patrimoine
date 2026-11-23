@@ -10,13 +10,13 @@ Le tableau de bord se calcule à l’ouverture et lorsque vous changez le périm
 
 Le changement de contexte ou de filtre rend le résultat précédent indisponible jusqu’à un nouveau calcul. Si une requête plus ancienne se termine après la nouvelle, elle ne remplace pas le résultat du nouveau contexte. En cas d’erreur, vérifier le message puis relancer ; un échec ne certifie aucun montant.
 
-Pour consulter une société, sélectionner **Vue de société**. Cette vue de pilotage utilise les comptes, financements, participations et observations de la société choisie. Les filtres des positions familiales ou individuelles sont alors désactivés. Revenir au contexte familial ou individuel pour consulter le bilan économique consolidé de ce périmètre.
+Pour consulter une société, ouvrez **Filtres, période et export du rapport** et sélectionnez la société dans **Vue de société**. Le rapport utilise ses comptes, financements, participations et observations. Sélectionnez **Vue familiale ou individuelle** dans le même menu pour retrouver le bilan du périmètre en cours.
 
 ## Lire les indicateurs
 
 Les montants consolidés du tableau de bord sont exprimés en **EUR**. Les valeurs d’origine, devises, droits et références restent accessibles dans les détails. La préférence de devise de l’espace ne transforme pas la devise de consolidation.
 
-Un **patrimoine net complet** exige les couvertures d’inventaire et toutes les sources nécessaires. Une absence d’ouverture de compte, de change, de droits économiques, de créancier ou de valorisation ne vaut pas zéro. Quand le moteur ne peut pas établir le total complet, consulter les **sous-totaux connus** et les alertes : leur différence ne certifie pas un patrimoine net exhaustif.
+Un **patrimoine net complet** exige les déclarations de couverture des inventaires et les sources nécessaires. Si un montant affiche **Non calculable**, consultez les sous-totaux connus et les alertes. Une déclaration de couverture se renseigne après avoir recensé l’inventaire correspondant. [Déclarer la couverture du bilan](comptes-et-financements.md#couverture-du-bilan-et-montants-inconnus)
 
 Les positions recouvrent les actifs estimés, banques, espèces, métaux, participations, créances et passifs réellement pris en charge par les moteurs. Les garanties conditionnelles restent séparées des dettes certaines. Une observation indicative de trésorerie ou de dette dans une société ne remplace pas un compte ou un financement enregistré.
 

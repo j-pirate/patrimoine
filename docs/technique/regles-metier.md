@@ -1,6 +1,6 @@
 # Règles métier et moteur de consolidation — proposition V1
 
-Statut : conception de phase 1, sans implémentation ni validation automatisée. Les nombres ci-dessous sont des cas de test synthétiques, jamais des données utilisateur. Le modèle relationnel associé est décrit dans [02-modele-relationnel.md](modele-relationnel.md).
+Ce document conserve les principes du moteur définis en phase 1 et des précisions apportées ensuite. Les exemples chiffrés utilisent des données synthétiques. Les choix livrés et leurs vérifications sont consignés dans le registre des décisions. [Modèle initial](modele-relationnel.md) · [Schéma livré](schema-livre.md) · [Décisions et mises en œuvre](decisions-architecture.md)
 
 ## 1. Contrat du moteur
 

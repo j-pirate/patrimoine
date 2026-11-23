@@ -1,0 +1,64 @@
+{
+  "status": "passed",
+  "phase": "candidate",
+  "artifact": "Patrimoine_0.2.1_amd64.AppImage",
+  "sha256": "23c7d60a5ff955e4165cdd6ededd8b33735166ee486deb20461b91fec1cb421b",
+  "distribution": "Ubuntu 22.04.5 LTS",
+  "libc": {
+    "implementation": "glibc",
+    "version": "2.35"
+  },
+  "started_at": "2026-11-22T19:05:38.400418+00:00",
+  "steps": [
+    {
+      "name": "assistant_recorded_member_and_draft_are_distinct",
+      "status": "passed",
+      "app_version": "0.2.1"
+    },
+    {
+      "name": "cash_and_rate_contextual_help",
+      "status": "passed",
+      "Caisses physiques": {
+        "title": "Ajouter un compte bancaire",
+        "action": "Ouvrir les caisses physiques",
+        "description": "Ajouter un compte bancaire\nLe solde de départ est le montant présent sur le compte ou dans la caisse au premier jour du suivi.\n\nCliquez sur « Ajouter un compte bancaire ». Saisissez le nom du compte, son pays et son solde de départ dans la devise du compte. Choisissez son propriétaire unique.\nEnregistrez le compte. Dans la liste, utilisez « Voir les mouvements » pour retrouver les entrées, les sorties et les virements.\nDans « Espèces et devises », ouvrez « Caisses physiques » et choisissez « Ajouter une réserve d’espèces » pour suivre de l’argent liquide. Dans « Taux et conversions », utilisez « Ajouter un taux » pour enregistrer un cours de change daté.\n\nExemple fictif. Les encadrés indiquent les éléments à repérer.\n",
+        "target": "Espèces et devises"
+      },
+      "Taux et conversions": {
+        "title": "Ajouter un compte bancaire",
+        "action": "Ouvrir les taux et conversions",
+        "description": "Ajouter un compte bancaire\nLe solde de départ est le montant présent sur le compte ou dans la caisse au premier jour du suivi.\n\nCliquez sur « Ajouter un compte bancaire ». Saisissez le nom du compte, son pays et son solde de départ dans la devise du compte. Choisissez son propriétaire unique.\nEnregistrez le compte. Dans la liste, utilisez « Voir les mouvements » pour retrouver les entrées, les sorties et les virements.\nDans « Espèces et devises », ouvrez « Caisses physiques » et choisissez « Ajouter une réserve d’espèces » pour suivre de l’argent liquide. Dans « Taux et conversions », utilisez « Ajouter un taux » pour enregistrer un cours de change daté.\n\nExemple fictif. Les encadrés indiquent les éléments à repérer.\n",
+        "target": "Espèces et devises"
+      }
+    },
+    {
+      "name": "rental_contact_prerequisite",
+      "status": "passed",
+      "title": "Gérer les loyers",
+      "action": "Ouvrir les baux et échéances",
+      "description": "Gérer les loyers\nLe bail décrit la location. Les échéances sont les sommes attendues. Les paiements correspondent à l’argent reçu.\n\nDans « Biens et unités », utilisez « Ajouter une unité » pour le logement ou le local. Si le locataire est une personne extérieure à la famille, créez sa fiche dans « Famille » avec « Créer une personne ».\nDans « Baux et échéances », cliquez sur « Ajouter un bail », puis sur « Ajouter des conditions de bail » pour fixer le loyer et les charges.\nCliquez sur « Générer les échéances », choisissez le bail et la période à préparer.\nDans « Paiements et dépenses », utilisez « Enregistrer un paiement » puis « Affecter un paiement » pour indiquer les échéances réglées.\n\nExemple fictif. Les encadrés indiquent les éléments à repérer.\n",
+      "prerequisite_form_reachable": true
+    },
+    {
+      "name": "backup_documented_scope_matches_real_archive",
+      "status": "passed",
+      "documented_copy": "Détails sur les formats et la restauration\nCes opérations portent sur tout le coffre actuel, indépendamment du membre, de la date, des connaissances K et des filtres de consultation.\n\nLa sauvegarde ZIP contient la base SQLite et les documents originaux. L’archive CSV contient les tables exactes, les versions antérieures, les relations, le dictionnaire et les documents originaux. La restauration vérifie l’archive et remplace le coffre entier après confirmation.\n\nLes fiches enregistrées dans l’assistant sont incluses dans les archives. Les brouillons et l’avancement de l’assistant sont propres au coffre local d’origine.\n\nLe XLSX est un format de consultation, sans import XLSX. Il contient les métadonnées des documents. Les originaux sont dans les archives ZIP.\n\nLes archives ne sont pas chiffrées par l’application. Choisissez un emplacement protégé et un support de sauvegarde indépendant.\n\n",
+      "help": {
+        "title": "Sauvegarder ses données",
+        "action": "Ouvrir la page Sauvegarde et export",
+        "description": "Sauvegarder ses données\nUne sauvegarde crée une copie du coffre. Une restauration remplace le coffre actuel par le contenu d’une archive après vérification et confirmation.\n\n« Créer une sauvegarde complète » produit une archive ZIP avec l’historique et les documents originaux. Les fiches enregistrées dans l’assistant y figurent. Ses brouillons et sa progression restent dans le coffre local d’origine.\nExportez un classeur XLSX pour consulter les données dans un tableur, ou une archive CSV intégrale pour conserver aussi les originaux et pouvoir reconstruire le coffre.\nPour restaurer, choisissez une sauvegarde à analyser. Lisez le résumé avant de confirmer le remplacement. Vous pouvez aussi conserver une copie du coffre actuel.\n\nExemple fictif. Les encadrés indiquent les éléments à repérer.\n"
+      },
+      "saved_member_in_archive": true,
+      "draft_outside_archive": true,
+      "csv_contains_only_registered_profiles": true
+    },
+    {
+      "name": "currency_preference_and_journal_help",
+      "status": "passed",
+      "guided_currency": "CHF",
+      "displayed_rules": "Comment saisir un transfert ou un change\nSaisissez deux lignes « Principal » pour deux comptes distincts, avec un montant négatif au débit et un montant positif au crédit. Un transfert utilise la même devise et deux montants opposés. Un change utilise deux devises différentes, avec le montant exécuté dans chaque devise. Saisissez les frais sur une ligne séparée de rôle « Frais », avec un montant négatif.\n\n"
+    }
+  ],
+  "completed_at": "2026-11-22T19:05:58.025004+00:00",
+  "appimage_sha256": "23c7d60a5ff955e4165cdd6ededd8b33735166ee486deb20461b91fec1cb421b"
+}

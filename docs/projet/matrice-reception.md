@@ -1,6 +1,8 @@
 # Exigences et périmètre reçu
 
-Lecture au 20 novembre 2026. Le [cahier des charges](cahier-des-charges.md) et le [plan initial](plan-validation-initial.md) conservent les demandes d’origine. « Livré » signifie que le parcours décrit existe dans les sources et possède les preuves citées ; cela ne certifie pas toutes les machines ou tous les états possibles. « Partiel » conserve un reliquat explicite, même si sa phase est marquée implémentée. Les corrections postérieures aux campagnes sont consignées dans le [suivi courant](suivi-corrections.md).
+Lecture du plan initial au 20 novembre 2026. « Livré » signifie que le parcours décrit existe dans les sources et possède les preuves citées. « Partiel » signale un reliquat explicite, même pour une phase implémentée. [Cahier des charges d’origine](cahier-des-charges.md) · [Plan initial](plan-validation-initial.md)
+
+Les travaux ultérieurs disposent de rapports par version. [Corrections de 0.1.2](suivi-corrections.md) · [Refonte de 0.2.0](ergonomie-0.2.0.md)
 
 | Exigence d’origine | État reçu | Convention, reliquat et suite attendue | Décision | Preuve et portée |
 |---|---|---|---|---|

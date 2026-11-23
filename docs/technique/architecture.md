@@ -2,6 +2,8 @@
 
 Date : 4 novembre 2026. Périmètre : conception, sans implémentation applicative.
 
+Ce document conserve le plan de la phase 1, dont les bibliothèques et l’arborescence envisagées à l’époque. [Repères du code actuel](README.md#repères-du-code-actuel) · [Décisions et mises en œuvre](decisions-architecture.md)
+
 ## 1. Analyse du besoin
 
 Le produit est un centre de pilotage du patrimoine familial : il décrit des droits, des biens, des engagements et leur évolution. Il ne remplace ni comptabilité générale, ni conseil fiscal, ni banque. Les quatre pays initiaux sont FR, TN, CH, AE ; Dubaï est une ville de AE. Le référentiel reste extensible. La consolidation est toujours en EUR ; la devise préférée d’une personne ne change pas les calculs consolidés.

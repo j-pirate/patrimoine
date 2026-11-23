@@ -10,7 +10,7 @@ La date économique **D**, les connaissances **K** et le contexte familial ou in
 
 Dans **Comptes bancaires**, choisissez **Ajouter un compte bancaire**. Pour des espèces, ouvrez **Autres biens et dettes → Espèces et devises → Caisses physiques**, puis **Ajouter une réserve d’espèces**. La saisie guidée enregistre en même temps le solde de départ et le propriétaire unique que vous avez choisi. Le solde peut être nul si vous saisissez `0`. L’onglet **Taux et conversions** sert à enregistrer les cours.
 
-Pour rattacher un compte à un bien existant, ouvrez **Options avancées** dans la liste des comptes ou des caisses et choisissez la commande de rattachement. Renseignez la propriété partagée dans **Autres biens et dettes → Patrimoine**. La fiche de trésorerie décrit aussi la devise, le début du suivi, le titulaire juridique, le pays et les références bancaires ou le lieu de conservation des espèces.
+Pour un compte partagé ou une fiche de bien déjà existante, ouvrez **Options avancées** dans la liste des comptes ou des caisses et choisissez **Rattacher un compte à un bien existant** ou **Rattacher une caisse à un bien existant**. Le bien peut être créé depuis **Autres biens et dettes → Patrimoine**. Déclarez les parts connues sous **Propriétaires et droits**. La fiche de trésorerie décrit aussi la devise, le début du suivi, le titulaire juridique, le pays et les références bancaires ou le lieu de conservation des espèces.
 
 Après création, l’actif rattaché, la devise et le début du suivi sont fixes. Leur changement dans le formulaire de correction est refusé ; une correction descriptive ne réinterprète pas les anciennes lignes dans une autre devise ou un autre actif.
 
@@ -22,17 +22,17 @@ Sans ouverture, même un journal contenant des mouvements ne donne pas un solde 
 
 ## Enregistrer les opérations, transferts et conversions exécutées
 
-Dans **Journal et transferts**, choisir **Ajouter une opération** et renseigner sa nature, sa date, son libellé et ses lignes. Chaque ligne désigne un compte ou une caisse, un montant signé et un rôle : principal, frais, ouverture ou ajustement. Le crédit d’un compte est positif, son débit négatif. Les montants sont transmis comme textes décimaux et calculés exactement ; les fractions conservées évitent un arrondi intermédiaire binaire.
+Dans **Journal et transferts**, choisissez **Ajouter une opération** et renseignez sa nature, sa date, son libellé et ses lignes. Chaque ligne désigne un compte ou une caisse, un montant signé et un rôle. Pour un crédit de 100, saisissez `100`. Pour un débit de 100, saisissez `-100`, avec le signe moins du clavier. La virgule et le point sont acceptés comme séparateurs décimaux. Les calculs conservent la précision des montants saisis.
 
 Un transfert entre deux comptes de même devise utilise deux lignes principales opposées dans une seule opération. Il diminue un compte et augmente l’autre sans créer de revenu. Les frais éventuels occupent des lignes distinctes, négatives. **Ajouter une ligne au journal** permet de conserver toutes les jambes de l’opération ensemble.
 
 Une conversion exécutée utilise les deux montants réellement débités et crédités, dans leurs comptes et devises respectifs. Exemple :
 
-| Ligne | Montant | Rôle |
+| Ligne | Montant à saisir | Rôle |
 |---|---:|---|
-| Compte EUR, montant échangé | `−100 EUR` | Principal |
-| Compte TND, montant reçu | `+330 TND` | Principal |
-| Compte EUR, commission | `−2 EUR` | Frais |
+| Compte EUR, montant échangé | `-100` | Principal |
+| Compte TND, montant reçu | `330` | Principal |
+| Compte EUR, commission | `-2` | Frais |
 
 Le compte EUR diminue de `102 EUR`, le compte TND augmente de `330 TND`. Le taux exécuté exact est `330 / 100 = 33/10 TND` pour `1 EUR`. Les `2 EUR` de frais restent séparés et ne sont pas comptés une deuxième fois. Ce taux exécuté ne remplace pas automatiquement un cours manuel de valorisation.
 
@@ -44,7 +44,7 @@ Une caisse physique ne peut pas présenter de solde connu négatif aux dates con
 
 Dans **Relevés et soldes**, choisir **Ajouter un relevé**. Indiquer le compte, la date du relevé, son solde et sa référence, puis ajouter éventuellement un document justificatif. Le formulaire actuel exige la référence même lorsqu’un document est choisi ; l’API accepte aussi un document identifié sans référence textuelle.
 
-Sélectionner le compte dans **Contrôler un solde**, puis **Calculer le solde**. Le calcul tient compte du stock d’ouverture et des mouvements retenus ; le contrôle expose le solde et ses éventuels avertissements. Le tableau **Écarts avec les relevés** compare chaque observation au journal applicable à cette date :
+Depuis la ligne du compte, choisissez **Voir le solde**. Vous pouvez aussi sélectionner le compte dans **Contrôler un solde**, puis choisir **Calculer le solde**. Le calcul tient compte du solde de départ et des mouvements retenus. Le tableau **Écarts avec les relevés** compare chaque observation au journal applicable à cette date.
 
 `écart = solde du relevé − solde calculé`
 
@@ -123,7 +123,7 @@ Dans **Mouvements et échéances**, **Enregistrer un mouvement de financement** 
 
 Pour un mouvement réellement encaissé ou payé, utiliser **Rapprocher les mouvements dans les comptes**, puis la saisie liée du financement dans **Loyers et dépôts**. Sélectionner une source existante si le mouvement du prêt est déjà saisi. Renseigner le montant bancaire total signé et les composantes rapprochées, avec leur face créancier ou débiteur et leur ligne précise. Les fractions économiques du contrat ne sont pas déduites du compte choisi.
 
-Exemple côté emprunteur : principal restant initial `100 000 EUR`, remboursement de principal `−1 000`, intérêts payés `200`, frais payés `10`, débit bancaire total `−1 210`. L’encours devient `99 000 EUR`. Les liens de la face débiteur portent respectivement `−1 000`, `−200` et `−10` ; les intérêts et frais ne diminuent pas le principal. Pour un prêt entre deux comptes suivis, préparer les deux jambes du journal et lier les composantes de chaque face aux lignes correspondantes.
+Pour un emprunteur dont l’encours est de 100 000 EUR, saisissez `-1000` pour le principal remboursé, `200` pour les intérêts et `10` pour les frais. Le débit bancaire total est `-1210` et l’encours devient 99 000 EUR. Les liens de la face débiteur portent respectivement `-1000`, `-200` et `-10`. Pour un prêt entre deux comptes suivis, préparez les deux lignes du journal et liez les composantes de chaque face aux lignes correspondantes.
 
 **Ajouter une échéance de financement** enregistre une prévision de principal, intérêts et frais. Elle n’est ni remboursement ni débit. **Affecter un remboursement prévu** rapproche un remboursement réel d’une échéance sans créer un nouveau mouvement. Les retards et régularisations restent historiques.
 
@@ -143,7 +143,7 @@ Cette couverture de valeur globale est distincte de la déclaration d’inventai
 
 ## Définir les créanciers des loyers et lire le bilan
 
-Dans **Patrimoine**, **Bilan du périmètre → Calculer le bilan financier** rassemble les positions financières à D/K dans le contexte familial ou individuel choisi. **Contrôle des attributions** reste le contrôle du registre des actifs ; ce contrôle historique ne constitue pas, à lui seul, le bilan intégrant banques, créances et passifs.
+Dans **Autres biens et dettes → Patrimoine → Bilan du périmètre**, choisissez **Calculer le bilan financier**. Le rapport rassemble les positions financières à D/K dans le contexte familial ou individuel choisi. Le **Contrôle des attributions** analyse les contributions des biens enregistrés et donne le détail de leurs sources.
 
 ### Droits sur les créances locatives
 
@@ -157,7 +157,7 @@ Le champ **Même créance déjà représentée par un contrat (facultatif)** s�
 
 ### Couverture du bilan et montants inconnus
 
-**Déclarer la couverture du bilan** concerne tout l’espace familial, indépendamment du membre actuellement consulté. Sur sa période d’application, la déclaration distingue trois inventaires : actifs ; financements et engagements certains ; créances, avances et dépôts locatifs. Cocher uniquement les inventaires effectivement vérifiés. Une table vide ne prouve pas qu’il n’existe aucune dette ou créance.
+Dans **Autres biens et dettes → Patrimoine**, ouvrez **Déclarations de couverture et droits sur les loyers**, puis choisissez **Déclarer la couverture du bilan**. La déclaration concerne tout l’espace familial et sa période d’application. Cochez les inventaires effectivement recensés parmi les biens, les financements et engagements certains, et les créances, avances et dépôts locatifs.
 
 Une déclaration ne remplace pas les comptes manquants, les ouvertures, les parties, les fractions, les cours ou les créanciers non saisis. Le rapport distingue la couverture déclarée et la cohérence des sources nécessaires au calcul. Il ne présente un net complet que lorsque ces deux conditions sont satisfaites pour le périmètre observé.
 

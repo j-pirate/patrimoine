@@ -22,14 +22,14 @@ Les taux sources sont strictement positifs, limités à 36 chiffres significatif
 
 ## Distinguer date économique et connaissances
 
-Dans la barre globale, ouvrez **Date et historique**. Les deux champs sont indépendants.
+Dans la barre globale, ouvrez **Date et historique**. Si vous consultez déjà une autre date, cette section s’affiche sous le titre **Consultation au …**. Les deux champs sont indépendants.
 
 - **Date de référence D** : date du patrimoine observé. Elle sélectionne appartenances, droits et méthodes actifs, profils datés, dernière estimation et derniers cours applicables.
 - **Connaissances K** : état enregistré au plus tard à une séquence du journal. **Connaissances actuelles** utilise toutes les corrections disponibles. Une séquence ancienne reproduit les versions connues à ce moment, sans reprendre les corrections saisies ensuite.
 
 Exemple : un cours du 1er janvier est enregistré à `0,30`, puis corrigé en mars à `0,31`. À D = 31 janvier, les connaissances actuelles donnent `310,00 EUR` pour `1 000 TND`. En choisissant la séquence précédant la correction, la même date donne `300,00 EUR`. La date de saisie dans le journal n’est pas une nouvelle date économique du cours.
 
-Dans **Outils et réglages → Historique**, chaque ligne présente la séquence, la date de saisie, l’objet et le motif. **Consulter la séquence** ouvre cet état en lecture seule. **Revenir aux connaissances actuelles** rétablit la saisie. Cette consultation inclut aussi les changements documentaires et de paramètres. La bibliothèque **Documents** suit les connaissances K et les associations sont filtrées selon la date D. Les paramètres, sauvegardes et exports intégraux concernent le coffre actuel. [Documents et portabilité](documents-et-portabilite.md)
+Dans **Outils et réglages → Historique**, chaque ligne présente la séquence, la date de saisie, l’objet et le motif. **Consulter la séquence** ouvre cet état en lecture seule. Pour retrouver la saisie, choisissez **Revenir aux connaissances actuelles** dans le journal ou **Revenir aux données actuelles** dans le bandeau global. La bibliothèque **Documents** suit les connaissances K et les associations sont filtrées selon la date D. Les paramètres, sauvegardes et exports intégraux concernent le coffre actuel. [Documents et portabilité](documents-et-portabilite.md)
 
 Une estimation de stock en devise est convertie au cours de **D**, même si son estimation est plus ancienne. La date de cette estimation et les dates des cotations restent distinctes dans le détail de contribution. Les modules locatifs, de trésorerie et de financement conservent la conversion de leurs flux à leur date de paiement ; voir [Comptes et financements](comptes-et-financements.md).
 

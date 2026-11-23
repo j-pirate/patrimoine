@@ -2,9 +2,9 @@
 
 Autorisation du 16 novembre 2026 : appliquer tous les changements du [rapport](revue-ameliorations.md), sans demander de confirmation. Les observations historiques sont conservées ; ce suivi indique les réalisations et leurs validations.
 
-## Point de reprise
+## Livraison des corrections
 
-Les changements sont intégrés dans la version 0.1.2 et l’AppImage Pop!_OS 22.04 a passé sa qualification. Les preuves et mesures figurent dans le [rapport de validation](validation-corrections-0.1.2.md). En cas d’échec de publication, les fichiers concernés et leurs chemins dans le dépôt seront fournis pour une publication manuelle.
+Les changements ont été intégrés à la version 0.1.2. L’AppImage a été qualifiée sur Ubuntu 22.04 puis publiée. La version 0.2.0 a ensuite fait l’objet d’une qualification distincte. [Rapport de validation de 0.1.2](validation-corrections-0.1.2.md) · [Téléchargement de 0.1.2](../../distribution/0.1.2-popos22.04/README.md) · [Refonte et validation de 0.2.0](ergonomie-0.2.0.md)
 
 | Référence | Changement | État | Validation |
 |---|---|---|---|

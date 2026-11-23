@@ -22,7 +22,7 @@ Si vous avez rattaché un lot dans les options avancées, choisissez **Confirmer
 
 ## Achats, ventes partielles et inventaire
 
-Dans **Mouvements**, choisir **Enregistrer un mouvement de métal**. Les quantités d’ouverture et d’achat sont positives, les quantités vendues négatives. Pour une vente partielle d’une pièce sur un stock de deux, saisir `−1`, puis le prix total réellement convenu et les frais distincts. Les corrections rétroactives ne peuvent pas rendre le stock négatif à une date intermédiaire.
+Dans **Mouvements de métal**, choisissez **Enregistrer un mouvement de métal**. Un achat ajoute une quantité positive et une ouverture peut être égale à `0`. Pour vendre une pièce sur un stock de deux, saisissez `-1` avec le signe moins du clavier, puis le prix total réellement convenu et les frais distincts. Les corrections rétroactives ne peuvent pas rendre le stock négatif à une date intermédiaire.
 
 Le **Coût ajouté dans la devise du lot** représente le coût total de l’entrée, dans la devise historique fixe du lot. Une vente et une sortie d’inventaire retirent exactement leur part du coût restant du lot homogène. Il n’y a pas de FIFO global ni de réévaluation du coût au cours actuel. Avec un stock de deux unités dont le coût restant est `2 000 EUR`, la vente d’une unité alloue `1 000 EUR` à cette sortie et laisse `1 000 EUR` au stock.
 

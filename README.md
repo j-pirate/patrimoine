@@ -1,26 +1,17 @@
-## Licence
-
-Copyright (C) 2026 [j-pirate]
-
-Ce projet est distribué sous licence
-GNU General Public License version 3.0.
-
-Voir le fichier LICENSE pour les conditions complètes.
-
 # Patrimoine
 
 Application **Linux locale de gestion patrimoniale familiale**, en français. Elle permet de suivre plusieurs membres d'une famille, leurs actifs, leurs biens immobiliers, leurs comptes et leurs participations dans des sociétés.
 
-**Patrimoine 0.2.0 pour Pop!_OS 22.04 et Ubuntu 22.04.** La navigation donne accès directement aux premières saisies, notamment l’ajout d’un membre ou d’un bien immobilier. Un assistant facultatif et huit tutoriels illustrés sont disponibles hors ligne.
+**Patrimoine 0.2.1 pour Pop!_OS 22.04 et Ubuntu 22.04.** La navigation donne accès directement aux premières saisies, notamment l’ajout d’un membre ou d’un bien immobilier. Un assistant facultatif et huit tutoriels illustrés sont disponibles hors ligne.
 
 ## Télécharger et installer
 
 | Système | Paquet et instructions |
 | --- | --- |
-| **Pop!_OS 22.04 / Ubuntu 22.04 (x86_64)** | [AppImage 0.2.0 complète et kit de récupération](distribution/0.2.0-popos22.04/README.md) |
+| **Pop!_OS 22.04 / Ubuntu 22.04 (x86_64)** | [Télécharger l’AppImage 0.2.1](https://github.com/j-pirate/patrimoine/raw/refs/heads/main/distribution/0.2.1-popos22.04/Patrimoine_0.2.1_amd64.AppImage) · [Installation et récupération](distribution/0.2.1-popos22.04/README.md) |
 | **Debian 13 (x86_64)** | [Archive 0.1.1 pour Debian 13](distribution/0.1.1/README.md) |
 
-[Voir tous les téléchargements](distribution/README.md). Les deux constructions ont des exigences de bibliothèques différentes ; leur compatibilité n'est pas universelle sur Linux.
+Choisissez le paquet correspondant à votre distribution. [Voir tous les téléchargements](distribution/README.md)
 
 ## Ce que l'application permet de suivre
 
@@ -49,4 +40,8 @@ Patrimoine fonctionne localement sans compte externe et sans mise à jour automa
 
 La qualification utilise des coffres fictifs. Les essais graphiques de l’AppImage s’exécutent sous Ubuntu 22.04 avec Xvfb. Le rapport décrit les contrôles, le périmètre et les limites de la qualification.
 
-[Refonte et validation 0.2.0](docs/projet/ergonomie-0.2.0.md) · [Revue de sécurité](docs/technique/revue-securite.md)
+[Validation 0.2.1](distribution/0.2.1-popos22.04/README.md#vérifications) · [Refonte et validation 0.2.0](docs/projet/ergonomie-0.2.0.md) · [Revue de sécurité](docs/technique/revue-securite.md)
+
+## Licence
+
+Copyright (C) 2026 j-pirate. Patrimoine est distribué sous licence GNU General Public License version 3.0. [Texte de la licence](LICENSE)
