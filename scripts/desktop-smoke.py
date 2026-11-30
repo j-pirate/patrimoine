@@ -1459,7 +1459,7 @@ def native_scenarios(driver, temporary, artifacts, steps, registry_baseline, fx_
     restored_registry = driver.invoke("list_registry")
     require(canonical_registry(restored_registry) == canonical_registry(registry_at_backup),
             "Les identités, révisions, droits ou valorisations du registre ont changé après restauration")
-    require(consolidate(driver, None)["gross_eur"] == fx_state["current_total"],
+    require(consolidate(driver, None, date=phase6["date"])["gross_eur"] == fx_state["current_total"],
             "Les attributions familiales ne sont pas reproduites après restauration")
     steps.append({"name": "registry_ids_rights_and_consolidation_after_restore", "status": "passed"})
     require(consolidate(driver, None, fx_state["old_sequence"], fx_state["date"])["gross_eur"] == fx_state["old_total"],
