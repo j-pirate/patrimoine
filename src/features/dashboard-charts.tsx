@@ -1,7 +1,8 @@
-import { useId, useState } from 'react';
+import { useId, useState, type CSSProperties } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import type { DashboardBucket, DashboardMember, DashboardPoint } from '../services/dashboard-types';
+import type { DashboardBucket, DashboardMember, DashboardPoint, DashboardPosition } from '../services/dashboard-types';
 import type { CompanyPeriodAnalysis } from '../services/companies-types';
+import './dashboard-charts.css';
 
 // The backend has already calculated and rounded every financial value. Only
 // the chart geometry is converted to Number; labels keep the exact source text.
@@ -33,27 +34,43 @@ function Sources({ sourceIds }: { sourceIds: string[] }) {
   return sourceIds.length ? <details><summary>Sources de cette date</summary><p className="hash">{sourceIds.join(', ')}</p></details> : <span className="muted">Aucune source</span>;
 }
 
+function knownHistoryGeometry(complete: string | null, known: string, hasValuedPosition: boolean): number | null {
+  if (complete !== null) return geometry(complete);
+  const subtotal = geometry(known);
+  // The history supplies combined position counts. A partial zero cannot
+  // distinguish a valued side from one with no amount available.
+  return hasValuedPosition && subtotal !== 0 ? subtotal : null;
+}
+
 export function DashboardHistoryChart({ points }: { points: DashboardPoint[] }) {
   const id = useId();
-  const [mode, setMode] = useState<'net' | 'known'>('net');
-  const data = points.map(point => ({
-    date: point.date,
-    timestamp: timestamp(point.date),
-    net: geometry(point.totals.net_eur),
-    assets: geometry(point.totals.known_assets_eur),
-    liabilities: geometry(point.totals.known_liabilities_eur),
-    point,
-  }));
+  const [chosenMode, setMode] = useState<'net' | 'known' | null>(null);
+  const data = points.map(point => {
+    const { totals } = point;
+    const hasValuedPosition = totals.position_count > totals.unknown_count;
+    return {
+      date: point.date,
+      timestamp: timestamp(point.date),
+      net: geometry(totals.net_eur),
+      assets: knownHistoryGeometry(totals.assets_eur, totals.known_assets_eur, hasValuedPosition),
+      liabilities: knownHistoryGeometry(totals.liabilities_eur, totals.known_liabilities_eur, hasValuedPosition),
+      point,
+    };
+  });
+  const mode = chosenMode ?? (data.filter(row => row.net !== null).length >= 2 ? 'net' : 'known');
   const hasValues = data.some(row => mode === 'net' ? row.net !== null : row.assets !== null || row.liabilities !== null);
-  return <section className="dashboard-chart" aria-labelledby={`${id}-title`}>
-    <div className="section-title"><div><span className="eyebrow">LES MÊMES CONNAISSANCES À CHAQUE DATE</span><h2 id={`${id}-title`}>Évolution patrimoniale</h2></div>
-      <div className="dashboard-chart-legend" role="group" aria-label="Série historique affichée">
-        <button type="button" className={`button small-button ${mode === 'net' ? '' : 'secondary'}`} aria-pressed={mode === 'net'} onClick={() => setMode('net')}>Patrimoine net</button>
-        <button type="button" className={`button small-button ${mode === 'known' ? '' : 'secondary'}`} aria-pressed={mode === 'known'} onClick={() => setMode('known')}>Sous-totaux connus</button>
-      </div>
+  const emptyMessage = points.length === 0 ? 'Aucune date à représenter.' : {
+    net: 'Patrimoine net non calculable aux dates observées.',
+    known: 'Aucun montant connu à tracer aux dates observées.',
+  }[mode];
+  return <section className="dashboard-chart dashboard-history-chart" aria-labelledby={`${id}-title`}>
+    <h2 id={`${id}-title`}>Évolution patrimoniale</h2>
+    <div className="dashboard-chart-legend" role="group" aria-label="Série historique affichée">
+      <button type="button" className={`button small-button ${mode === 'net' ? '' : 'secondary'}`} aria-pressed={mode === 'net'} onClick={() => setMode('net')}>Patrimoine net</button>
+      <button type="button" className={`button small-button ${mode === 'known' ? '' : 'secondary'}`} aria-pressed={mode === 'known'} onClick={() => setMode('known')}>Sous-totaux connus</button>
     </div>
-    <p className="muted small">{mode === 'net' ? 'Les dates non calculables restent des interruptions de la courbe, sans remplacement par zéro.' : 'Actifs et passifs connus seulement. Ces séries peuvent rester partielles et ne constituent pas un patrimoine net complet.'} Une variation de stock ne mesure pas un rendement.</p>
-    {hasValues ? <div className="dashboard-chart-frame" role="group" aria-label={mode === 'net' ? 'Courbe du patrimoine net en EUR' : 'Courbes des actifs et passifs connus en EUR'}>
+    <p className="muted small">{mode === 'net' ? 'Les dates non calculables laissent un espace dans la courbe.' : 'Les sous-totaux peuvent être partiels. Seuls les zéros établis sont tracés.'} Montants en euros.</p>
+    {hasValues ? <div className="dashboard-chart-frame" role="group" aria-label={mode === 'net' ? 'Courbe du patrimoine net en EUR' : 'Courbes des biens et dettes connus en EUR'}>
       <ResponsiveContainer width="100%" height={260} minWidth={0}>
         <LineChart data={data} margin={chartMargin} accessibilityLayer>
           <CartesianGrid stroke={colors.grid} vertical={false} />
@@ -63,21 +80,112 @@ export function DashboardHistoryChart({ points }: { points: DashboardPoint[] }) 
           <Tooltip content={({ active, payload }) => {
             if (!active || !payload?.length) return null;
             const row = payload[0].payload as (typeof data)[number];
-            return <div className="dashboard-chart-tooltip"><strong>{dateLabel(row.date)}</strong>{mode === 'net' ? <p>Patrimoine net : {money(row.point.totals.net_eur)}</p> : <><p>Actifs connus : {money(row.point.totals.known_assets_eur)}</p><p>Passifs connus : {money(row.point.totals.known_liabilities_eur)}</p></>}</div>;
+            return <div className="dashboard-chart-tooltip">
+              <strong>{dateLabel(row.date)}</strong>
+              {mode === 'net' ? <p>Patrimoine net <strong>{money(row.point.totals.net_eur)}</strong></p> : <>
+                <p>Biens connus <strong>{row.assets === null ? 'Non tracé' : money(row.point.totals.known_assets_eur)}</strong></p>
+                <p>Dettes connues <strong>{row.liabilities === null ? 'Non tracé' : money(row.point.totals.known_liabilities_eur)}</strong></p>
+              </>}
+            </div>;
           }} />
           {mode === 'net' ? <Line type="linear" dataKey="net" name="Patrimoine net" stroke={colors.net} strokeWidth={3} connectNulls={false} dot={{ r: 3 }} activeDot={{ r: 5 }} isAnimationActive={false} /> : <>
-            <Line type="linear" dataKey="assets" name="Actifs connus" stroke={colors.assets} strokeWidth={3} connectNulls={false} dot={{ r: 2 }} isAnimationActive={false} />
-            <Line type="linear" dataKey="liabilities" name="Passifs connus" stroke={colors.liabilities} strokeWidth={2} strokeDasharray="5 4" connectNulls={false} dot={{ r: 2 }} isAnimationActive={false} />
+            <Line type="linear" dataKey="assets" name="Biens connus" stroke={colors.assets} strokeWidth={3} connectNulls={false} dot={{ r: 3 }} isAnimationActive={false} />
+            <Line type="linear" dataKey="liabilities" name="Dettes connues" stroke={colors.liabilities} strokeWidth={2} strokeDasharray="5 4" connectNulls={false} dot={{ r: 3 }} isAnimationActive={false} />
             <Legend iconType="plainline" />
           </>}
         </LineChart>
       </ResponsiveContainer>
-    </div> : <p className="dashboard-chart-empty" role="status">{points.length ? 'Patrimoine net non calculable aux dates observées.' : 'Aucune date à représenter.'}</p>}
+    </div> : <p className="dashboard-chart-empty" role="status">{emptyMessage}</p>}
     <details className="dashboard-chart-table"><summary>Consulter les valeurs exactes de l’historique</summary><div className="table-scroll" tabIndex={0}><table>
       <caption>Historique des positions calculées en EUR</caption><thead><tr><th>Date</th><th>Actifs connus</th><th>Passifs connus</th><th>Patrimoine net complet</th><th>Couverture et sources</th></tr></thead>
       <tbody>{points.map(point => <tr key={point.date}><td>{dateLabel(point.date)}</td><td>{money(point.totals.known_assets_eur)}</td><td>{money(point.totals.known_liabilities_eur)}</td><td>{money(point.totals.net_eur)}</td><td>{point.status === 'complete' ? 'Complète' : 'Partielle'}{point.warnings.length > 0 && <span> · {point.warnings.length} alerte{point.warnings.length > 1 ? 's' : ''}</span>}<Sources sourceIds={point.source_ids} /></td></tr>)}</tbody>
     </table></div></details>
-    <p className="muted small">L’espacement des dates suit la durée écoulée. Les graduations donnent un ordre de grandeur. Les valeurs exactes et les références sont conservées dans le tableau.</p>
+    <p className="muted small">L’espacement des dates suit la durée écoulée. La courbe suit les montants, qui peuvent aussi varier avec des versements et des retraits.</p>
+  </section>;
+}
+
+type CategorySide = Exclude<DashboardPosition['side'], 'contingent'>;
+type CategoryCoverage = Record<CategorySide, { valued: Set<string>; unknown: Set<string> }>;
+
+function AllocationTable({ buckets, title, coverage }: { buckets: DashboardBucket[]; title: string; coverage?: CategoryCoverage }) {
+  return <details className="dashboard-chart-table">
+    <summary>Consulter les valeurs exactes de cette répartition</summary>
+    <div className="table-scroll" tabIndex={0}>
+      <table>
+        <caption>{title} — valeurs exactes en EUR</caption>
+        <thead><tr><th>Groupe</th><th>Actifs connus</th><th>Passifs connus</th><th>Différence connue</th><th>Positions</th><th>Montants inconnus</th></tr></thead>
+        <tbody>{buckets.map(bucket => {
+          const assetsUnknown = coverage?.asset.unknown.has(bucket.key) && !coverage.asset.valued.has(bucket.key);
+          const liabilitiesUnknown = coverage?.liability.unknown.has(bucket.key) && !coverage.liability.valued.has(bucket.key);
+          const differenceUnknown = coverage && bucket.unknown_count > 0 && !coverage.asset.valued.has(bucket.key) && !coverage.liability.valued.has(bucket.key);
+          return <tr key={bucket.key}>
+            <td>{bucket.label}</td>
+            <td>{money(assetsUnknown ? null : bucket.known_assets_eur)}</td>
+            <td>{money(liabilitiesUnknown ? null : bucket.known_liabilities_eur)}</td>
+            <td>{money(differenceUnknown ? null : bucket.known_net_eur)}</td>
+            <td>{bucket.position_count}</td><td>{bucket.unknown_count}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+  </details>;
+}
+
+const categoryGroups = [
+  { side: 'asset', title: 'Biens et droits connus', amount: 'known_assets_eur' },
+  { side: 'liability', title: 'Dettes et obligations connues', amount: 'known_liabilities_eur' },
+] as const;
+
+export function DashboardCategorySummary({ buckets, positions }: { buckets: DashboardBucket[]; positions: DashboardPosition[] }) {
+  const id = useId();
+  const title = 'Répartition par catégorie';
+  const coverage: CategoryCoverage = {
+    asset: { valued: new Set(), unknown: new Set() },
+    liability: { valued: new Set(), unknown: new Set() },
+  };
+  for (const position of positions) {
+    if (position.side === 'contingent') continue;
+    coverage[position.side][position.exact_eur === null ? 'unknown' : 'valued'].add(position.category);
+  }
+  const groups = categoryGroups.map(group => ({
+    ...group,
+    rows: buckets.filter(bucket => coverage[group.side].valued.has(bucket.key)).map(bucket => ({
+      key: bucket.key, label: bucket.label, exact: bucket[group.amount], value: geometry(bucket[group.amount]),
+    })),
+  }));
+  const values = groups.flatMap(group => group.rows.flatMap(row => row.value === null ? [] : [row.value]));
+  // Normalize before combining the two ends of the domain so that the scale
+  // stays finite even for two very large amounts of opposite signs.
+  const divisor = Math.max(1, ...values.map(Math.abs));
+  const normalized = values.map(value => value / divisor);
+  const lower = Math.min(0, ...normalized);
+  const span = Math.max(0, ...normalized) - lower;
+  const coordinate = (amount: number) => span === 0 ? 0 : ((amount / divisor) - lower) / span * 100;
+  const zero = coordinate(0);
+
+  return <section className="dashboard-chart dashboard-category-summary" aria-labelledby={`${id}-title`}>
+    <h2 id={`${id}-title`}>{title}</h2>
+    {groups.some(group => group.rows.length) ? <>
+      <p className="muted small">Les barres comparent les montants connus en euros à la même échelle.</p>
+      <div className="dashboard-category-bars" style={{ '--dashboard-category-zero': `${zero}%` } as CSSProperties}>
+        <div className="dashboard-category-axis" aria-hidden="true"><span>0</span></div>
+        {groups.map(group => <section className="dashboard-category-group" key={group.side} aria-labelledby={`${id}-${group.side}`}>
+          <h3 id={`${id}-${group.side}`}>{group.title}</h3>
+          {group.rows.length ? <ul role="list">
+            {group.rows.map(row => {
+              const end = row.value === null ? zero : coordinate(row.value);
+              return <li className="dashboard-category-row" key={row.key}>
+                <div className="dashboard-category-label"><span>{row.label}</span><strong className="dashboard-category-amount">{money(row.exact)}</strong></div>
+                {row.value !== null && <div className="dashboard-category-track" aria-hidden="true">
+                  <span className={`dashboard-category-bar ${group.side}`} style={{ left: `${Math.min(zero, end)}%`, width: `${Math.abs(end - zero)}%` }} />
+                </div>}
+              </li>;
+            })}
+          </ul> : <p className="muted small">Aucun montant connu.</p>}
+        </section>)}
+      </div>
+    </> : <p className="dashboard-chart-empty">{buckets.length ? 'Aucun montant connu à comparer pour ces catégories.' : 'Aucune position dans cette répartition.'}</p>}
+    <AllocationTable buckets={buckets} title={title} coverage={coverage} />
   </section>;
 }
 
@@ -105,10 +213,7 @@ export function DashboardAllocationChart({ buckets, title }: { buckets: Dashboar
         </BarChart>
       </ResponsiveContainer>
     </div> : <p className="dashboard-chart-empty">Aucune position dans cette répartition.</p>}
-    <details className="dashboard-chart-table"><summary>Consulter les valeurs exactes de cette répartition</summary><div className="table-scroll" tabIndex={0}><table>
-      <caption>{title} — valeurs exactes en EUR</caption><thead><tr><th>Groupe</th><th>Actifs connus</th><th>Passifs connus</th><th>Différence connue</th><th>Positions</th><th>Montants inconnus</th></tr></thead>
-      <tbody>{buckets.map(bucket => <tr key={bucket.key}><td>{bucket.label}</td><td>{money(bucket.known_assets_eur)}</td><td>{money(bucket.known_liabilities_eur)}</td><td>{money(bucket.known_net_eur)}</td><td>{bucket.position_count}</td><td>{bucket.unknown_count}</td></tr>)}</tbody>
-    </table></div></details>
+    <AllocationTable buckets={buckets} title={title} />
   </section>;
 }
 

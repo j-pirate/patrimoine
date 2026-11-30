@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import type { DashboardBucket, DashboardMember, DashboardPoint, DashboardTotals } from '../services/dashboard-types';
+import type { DashboardBucket, DashboardMember, DashboardPoint, DashboardPosition, DashboardTotals } from '../services/dashboard-types';
 import type { CompanyPeriodAnalysis } from '../services/companies-types';
-import { DashboardAllocationChart, DashboardCompanyChart, DashboardHistoryChart, DashboardMembersChart } from './dashboard-charts';
+import { DashboardAllocationChart, DashboardCategorySummary, DashboardCompanyChart, DashboardHistoryChart, DashboardMembersChart } from './dashboard-charts';
 
 const drawn = vi.hoisted(() => ({ charts: [] as { kind: string; data: Record<string, unknown>[] }[], lines: [] as Record<string, unknown>[], axes: [] as Record<string, unknown>[] }));
 vi.mock('recharts', async () => {
@@ -27,12 +27,27 @@ function totals(net: string | null, knownAssets = '100.00', knownLiabilities = '
 function point(date: string, net: string | null): DashboardPoint {
   return { date, status: net === null ? 'partial' : 'complete', totals: totals(net), source_ids: [`source-${date}`], warnings: [] };
 }
+function categoryBucket(key: string, label: string, values: Partial<DashboardBucket>): DashboardBucket {
+  return { key, label, known_assets_eur: '0.00', known_liabilities_eur: '0.00', known_net_eur: '0.00',
+    exact_assets: fraction, exact_liabilities: fraction, exact_net: fraction, position_count: 1, unknown_count: 0, ...values };
+}
+function categoryPosition(category: string, side: DashboardPosition['side'], amount: string | null): DashboardPosition {
+  const exact = amount === null ? null : fraction;
+  return {
+    category, side, country: 'FR', owner_entity_ids: [], amount_eur: amount, exact_eur: exact,
+    eliminated_eur: '0.00', exact_eliminated: fraction,
+    position: { object_id: `${category}-${side}`, label: category, kind: category, entity_id: null, country: 'FR',
+      currency: 'EUR', amount_original: amount, exact_original: exact, weight: null, amount_eur: amount,
+      exact_eur: exact, source_ids: [], conversion: null },
+  };
+}
 beforeEach(() => { drawn.charts.length = 0; drawn.lines.length = 0; drawn.axes.length = 0; });
 
 describe('Graphiques alimentés par les résultats exacts', () => {
   it('DASH-03 représente les durées irrégulières sur un axe temporel numérique en UTC', () => {
     const points = [point('2026-01-01', '100.00'), point('2026-01-02', null), point('2026-01-11', '0.00')];
     render(<DashboardHistoryChart points={points} />);
+    expect(screen.getByRole('button', { name: 'Patrimoine net' })).toHaveAttribute('aria-pressed', 'true');
     const data = drawn.charts.at(-1)!.data;
     const times = data.map(row => row.timestamp as number);
     expect(times).toEqual(points.map(row => Date.parse(`${row.date}T00:00:00Z`)));
@@ -52,18 +67,38 @@ describe('Graphiques alimentés par les résultats exacts', () => {
     const table = screen.getByRole('table', { name: 'Historique des positions calculées en EUR' });
     expect(within(table).getByText('Non calculable')).toBeVisible();
     expect(within(table).getByText('0,00 EUR')).toBeVisible();
-    expect(screen.getByText(/sans remplacement par zéro/)).toBeVisible();
+    expect(screen.getByText(/Les dates non calculables laissent un espace/)).toBeVisible();
   });
 
   it('propose les sous-totaux distinctement quand toutes les dates restent incomplètes', () => {
     render(<DashboardHistoryChart points={[point('2026-02-01', null)]} />);
-    expect(screen.queryByTestId('line-chart')).not.toBeInTheDocument();
-    expect(screen.getByText('Patrimoine net non calculable aux dates observées.')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Sous-totaux connus' }));
-    expect(screen.getByRole('button', { name: 'Sous-totaux connus' })).toHaveAttribute('aria-pressed', 'true');
+    const knownMode = screen.getByRole('button', { name: 'Sous-totaux connus' });
+    expect(knownMode).toHaveAttribute('aria-pressed', 'true');
     expect(drawn.charts.at(-1)?.data[0]).toMatchObject({ assets: 100, liabilities: 10, net: null });
     expect(drawn.lines.slice(-2).map(line => line.dataKey)).toEqual(['assets', 'liabilities']);
-    expect(screen.getByText(/ne constituent pas un patrimoine net complet/)).toBeVisible();
+    expect(screen.getByText(/Les sous-totaux peuvent être partiels/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Patrimoine net' }));
+    expect(screen.queryByTestId('line-chart')).not.toBeInTheDocument();
+    expect(screen.getByText('Patrimoine net non calculable aux dates observées.')).toBeVisible();
+    fireEvent.click(knownMode);
+    expect(screen.getByTestId('line-chart')).toBeVisible();
+  });
+
+  it('conserve les zéros établis, les montants négatifs et les lacunes de chaque côté', () => {
+    const emptyPoint = { ...point('2026-02-01', null), totals: { ...totals(null, '0.00', '0.00'), position_count: 0, unknown_count: 0 } };
+    const unknownPoint = { ...point('2026-02-02', null), totals: { ...totals(null, '0.00', '0.00'), unknown_count: 2 } };
+    const negative = { ...point('2026-02-03', null), totals: totals(null, '-20.00', '0.00') };
+    const completeSide = { ...point('2026-02-04', null), totals: { ...totals(null, '0.00', '50.00'), assets_eur: '0.00' } };
+    const oneCompleteDate = point('2026-02-05', '90.00');
+    const { rerender } = render(<DashboardHistoryChart points={[emptyPoint, unknownPoint]} />);
+    expect(screen.getByText('Aucun montant connu à tracer aux dates observées.')).toBeVisible();
+    expect(screen.queryByTestId('line-chart')).not.toBeInTheDocument();
+    rerender(<DashboardHistoryChart points={[emptyPoint, unknownPoint, negative, completeSide, oneCompleteDate]} />);
+    expect(screen.getByRole('button', { name: 'Sous-totaux connus' })).toHaveAttribute('aria-pressed', 'true');
+    expect(drawn.charts.at(-1)?.data.map(row => [row.assets, row.liabilities])).toEqual([
+      [null, null], [null, null], [-20, null], [0, 50], [100, 10],
+    ]);
+    expect(drawn.lines.slice(-2).every(line => line.connectNulls === false)).toBe(true);
   });
 
   it('conserve les chiffres au-delà de la précision JavaScript dans le tableau et les sources', () => {
@@ -88,6 +123,52 @@ describe('Graphiques alimentés par les résultats exacts', () => {
     expect(within(table).getByText('Montants inconnus')).toBeVisible();
     expect(within(table).getByText('2')).toBeVisible();
     expect(screen.queryByText('%')).not.toBeInTheDocument();
+  });
+
+  it('compare les catégories connues de chaque côté à la même échelle autour de zéro', () => {
+    const buckets = [
+      categoryBucket('negative', 'Titres de société à valeur négative', { known_assets_eur: '-100.00', known_net_eur: '-100.00' }),
+      categoryBucket('positive', 'Immobilier', { known_assets_eur: '100.00', known_net_eur: '100.00' }),
+      categoryBucket('liability', 'Emprunts', { known_liabilities_eur: '50.00', known_net_eur: '-50.00' }),
+      categoryBucket('zero', 'Comptes courants', {}),
+      categoryBucket('unknown', 'Autres obligations', { unknown_count: 1 }),
+    ];
+    const positions = [categoryPosition('negative', 'asset', '-100.00'), categoryPosition('positive', 'asset', '100.00'),
+      categoryPosition('liability', 'liability', '50.00'), categoryPosition('zero', 'asset', '0.00'),
+      categoryPosition('unknown', 'liability', null), categoryPosition('unknown', 'contingent', '1234.00')];
+    const { container } = render(<DashboardCategorySummary buckets={buckets} positions={positions} />);
+    const assets = screen.getByRole('region', { name: 'Biens et droits connus' });
+    const liabilities = screen.getByRole('region', { name: 'Dettes et obligations connues' });
+    const category = (group: HTMLElement, label: string) => within(group).getByText(label).closest('li')!;
+    expect(container.querySelector<HTMLElement>('.dashboard-category-bars')?.style.getPropertyValue('--dashboard-category-zero')).toBe('50%');
+    const negative = category(assets, 'Titres de société à valeur négative');
+    expect(within(negative).getByText('-100,00 EUR')).toBeVisible();
+    expect(negative.querySelector('.dashboard-category-bar')).toHaveStyle({ left: '0%', width: '50%' });
+    expect(category(assets, 'Immobilier').querySelector('.dashboard-category-bar')).toHaveStyle({ left: '50%', width: '50%' });
+    expect(category(liabilities, 'Emprunts').querySelector('.dashboard-category-bar')).toHaveStyle({ left: '50%', width: '25%' });
+    const zero = category(assets, 'Comptes courants');
+    expect(within(zero).getByText('0,00 EUR')).toBeVisible();
+    expect(zero.querySelector('.dashboard-category-bar')).toHaveStyle({ left: '50%', width: '0%' });
+    expect(within(liabilities).queryByText('Autres obligations')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Consulter les valeurs exactes de cette répartition'));
+    const unknown = screen.getByRole('row', { name: /Autres obligations/ });
+    expect(within(unknown).getAllByRole('cell').map(cell => cell.textContent)).toEqual([
+      'Autres obligations', '0,00 EUR', 'Non calculable', 'Non calculable', '1', '1',
+    ]);
+  });
+
+  it('affiche le montant exact de la catégorie sans réduire le nombre à la précision du graphique', () => {
+    const exact = '-9007199254740993.12';
+    const label = 'Titres, participations et autres droits à valorisation particulière';
+    const { container } = render(<DashboardCategorySummary
+      buckets={[categoryBucket('equity', label, { known_assets_eur: exact, known_net_eur: exact })]}
+      positions={[categoryPosition('equity', 'asset', exact)]}
+    />);
+    const assets = screen.getByRole('region', { name: 'Biens et droits connus' });
+    expect(within(assets).getByText(label)).toBeVisible();
+    expect(within(assets).getByText('-9\u202f007\u202f199\u202f254\u202f740\u202f993,12 EUR', { normalizer: value => value })).toBeVisible();
+    expect(container.querySelector<HTMLElement>('.dashboard-category-bars')?.style.getPropertyValue('--dashboard-category-zero')).toBe('100%');
+    expect(container.querySelector('.dashboard-category-bar')).toHaveStyle({ left: '0%', width: '100%' });
   });
 
   it('conserve une différence individuelle négative sans l’annoncer comme net complet', () => {

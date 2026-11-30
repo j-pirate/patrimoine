@@ -5,7 +5,7 @@ import type { VaultStatus } from '../services/api';
 import type { DashboardFilters, DashboardReport, DashboardRequest, DashboardTotals } from '../services/dashboard-types';
 import type { CompanyReport } from '../services/companies-types';
 import type { RegistrySnapshot } from '../services/registry-types';
-import { DashboardAllocationChart, DashboardCompanyChart, DashboardHistoryChart, DashboardMembersChart } from './dashboard-charts';
+import { DashboardAllocationChart, DashboardCategorySummary, DashboardCompanyChart, DashboardHistoryChart, DashboardMembersChart } from './dashboard-charts';
 import { entityAt, RegistryNotice } from './registry-ui';
 import type { ViewContext } from './registry-ui';
 import './dashboard.css';
@@ -57,6 +57,8 @@ export default function DashboardPage({ registry, context, status, onNavigate }:
     return entity ? entityAt(registry, entity, context.date).display_name : id;
   };
   const scopeName = companyId ? name(companyId) : context.personId ? name(context.personId) : 'Patrimoine familial';
+  const firstPositions = !companyId && !registry.assets.length && (!report || (!report.filters_applied && report.totals?.position_count === 0));
+  const hasPerson = registry.entities.some(entity => entity.kind === 'person' && !entity.archived);
   const countries = [...new Set(['FR', 'CH', 'TN', 'AE', ...registry.assets.map(asset => asset.country), ...registry.entities.map(entity => entity.residence_country).filter((country): country is string => country !== null)])].sort();
 
   // Hide results synchronously through their key, before any pending effect.
@@ -114,22 +116,44 @@ export default function DashboardPage({ registry, context, status, onNavigate }:
     } finally { setExporting(false); }
   }
 
+  const title = report?.company ? 'Pilotage de la société' : report?.filters_applied ? 'Résultats filtrés' : scopeName;
+  const reportDate = report?.request.date ?? context.date;
+  const charts = report && !report.company && <div className="dashboard-primary-charts">
+    <DashboardCategorySummary buckets={report.by_category} positions={report.positions} />
+    <DashboardHistoryChart points={report.history} />
+  </div>;
+  const hasHistoricalAmounts = report?.history.some(({ totals }) => totals.position_count > totals.unknown_count
+    || totals.net_eur !== null || totals.assets_eur !== null || totals.liabilities_eur !== null);
+
   return <div className="dashboard-workspace">
-    <section className="dashboard-intro" aria-label="Synthèse patrimoniale">
-      <div><h2>{scopeName}</h2><p>{context.personId && !companyId ? 'Part des biens et des dettes de cette personne.' : 'Votre situation au jour choisi, en euros.'}</p></div>
-      <div className="dashboard-local-state"><span><span className="status-dot" aria-hidden="true" />Accessible</span></div>
-    </section>
     {error && <RegistryNotice error>{error}</RegistryNotice>}
     {message && <RegistryNotice>{message}</RegistryNotice>}
     {loading && <p role="status" className="dashboard-loading">Calcul de votre situation patrimoniale…</p>}
-    {!report && !loading && !error && <RegistryNotice>Les filtres ont changé. Ouvrez les options et actualisez le tableau de bord pour afficher les résultats.</RegistryNotice>}
-    {!registry.entities.length && !registry.assets.length && <section className="card dashboard-empty"><h2>Construire une vue à partir de vos données</h2><p>Ajoutez un membre, un bien immobilier ou un compte. Le tableau de bord se remplit à mesure de vos saisies.</p><div className="button-row"><button type="button" className="button" onClick={() => onNavigate('family')}>Renseigner la famille</button><button type="button" className="button secondary" onClick={() => onNavigate('property')}>Ouvrir l’immobilier</button><button type="button" className="button secondary" onClick={() => onNavigate('bank')}>Ouvrir les comptes bancaires</button></div></section>}
+    {!report && !loading && !error && loaded && <RegistryNotice>Les filtres ont changé. Ouvrez les options et actualisez le tableau de bord pour afficher les résultats.</RegistryNotice>}
     <div className={report ? 'dashboard-results' : 'dashboard-calculation'} role={report ? 'region' : undefined} aria-label={report ? 'Résultats du tableau de bord' : undefined} data-knowledge-sequence={report?.knowledge_sequence}>
+      <section className="dashboard-result-heading" aria-label="Synthèse patrimoniale">
+        <div><h2>{title}</h2>{title !== scopeName && <p className="muted">{scopeName}</p>}</div>
+        <div className="dashboard-result-meta">
+          <span className="muted">Au <time dateTime={reportDate}>{reportDate.split('-').reverse().join('/')}</time></span>
+          <span className="dashboard-local-state"><span className="status-dot" aria-hidden="true" />Accessible</span>
+        </div>
+      </section>
+      {firstPositions && <section className="card dashboard-empty">
+        <h2>Construire une vue à partir de vos données</h2>
+        <p>{hasPerson ? 'Ajoutez un bien ou un compte avec un montant pour afficher les premiers repères.' : 'Ajoutez un membre, puis un bien immobilier ou un compte. Les graphiques se remplissent à mesure de vos saisies.'}</p>
+        <div className="button-row">
+          {!hasPerson && <button type="button" className="button" onClick={() => onNavigate('family')}>Renseigner la famille</button>}
+          <button type="button" className="button secondary" onClick={() => onNavigate('property')}>Ouvrir l’immobilier</button>
+          <button type="button" className="button secondary" onClick={() => onNavigate('bank')}>Ouvrir les comptes bancaires</button>
+        </div>
+      </section>}
       {report && <>
-        <div className="dashboard-result-heading"><h2>{report.company ? 'Pilotage de la société' : report.filters_applied ? 'Résultats filtrés' : 'Votre situation patrimoniale'}</h2><span className="muted">Au <time dateTime={report.request.date}>{report.request.date.split('-').reverse().join('/')}</time></span></div>
         {report.filters_applied && <RegistryNotice>Les montants correspondent aux filtres choisis. Les alertes restent celles du périmètre complet.</RegistryNotice>}
         {report.totals && <Totals totals={report.totals} />}
         {!!report.warnings.length && <Alerts report={report} />}
+        {firstPositions && !hasHistoricalAmounts && charts ? <details className="card dashboard-disclosure">
+          <summary>Données des graphiques</summary><div className="dashboard-disclosure-content">{charts}</div>
+        </details> : charts}
       </>}
     <details className="card dashboard-filters dashboard-disclosure">
       <summary>Filtres, période et export du rapport</summary>
@@ -158,11 +182,9 @@ export default function DashboardPage({ registry, context, status, onNavigate }:
     </details>
     {report && <>
       {report.company ? <CompanyPanel report={report.company} fromDate={report.request.from_date} /> : <>
-        <DashboardAllocationChart buckets={report.by_category} title="Répartition par catégorie" />
         <details className="card dashboard-disclosure dashboard-advanced">
-          <summary>Évolution et autres répartitions</summary>
+          <summary>Autres répartitions et variations</summary>
           <div className="dashboard-disclosure-content">
-            <DashboardHistoryChart points={report.history} />
             <p>Variation du patrimoine net sur la période : <b>{amount(report.period_change?.net_change_eur ?? null)}</b>. {report.period_change && <>Écart des différences connues : <b>{amount(report.period_change.known_net_change_eur)}</b>. Cet écart ne mesure pas une performance.</>}</p>
             <div className="dashboard-charts-grid"><DashboardAllocationChart buckets={report.by_country} title="Répartition par pays" /><DashboardAllocationChart buckets={report.by_currency} title="Répartition par devise d’origine" /></div>
             {!!report.members.length && <DashboardMembersChart members={report.members} />}
@@ -210,7 +232,7 @@ function RentalSummary({ rental }: { rental: NonNullable<DashboardReport['rental
 
 function Alerts({ report }: { report: DashboardReport }) {
   return <section className="dashboard-quality dashboard-quality-warning" aria-label="Qualité des données">
-    <div><span className="dashboard-quality-icon" aria-hidden="true">!</span><div><h2>{report.warnings.length} alerte{report.warnings.length > 1 ? 's' : ''} à examiner</h2><p>Les montants connus restent visibles. Une information manquante reste inconnue.</p></div></div>
+    <div><span className="dashboard-quality-icon" aria-hidden="true">!</span><h2>{report.warnings.length} alerte{report.warnings.length > 1 ? 's' : ''} à examiner</h2></div>
     <details><summary>Afficher toutes les alertes et leurs références</summary><ul>{report.warnings.map((warning, index) => <li key={`${warning.code}-${warning.object_id}-${index}`}><strong>{warning.message}</strong><code>{warning.code} · {warning.object_id}</code></li>)}</ul></details>
   </section>;
 }

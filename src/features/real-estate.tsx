@@ -10,7 +10,7 @@ import { FxTrace } from './exchange-rates';
 import { assetAt, EditorFrame, entityAt, Field, Period, RegistryNotice } from './registry-ui';
 import type { ViewContext } from './registry-ui';
 
-type Tab = 'properties' | 'leases' | 'payments' | 'reports';
+export type RealEstateTab = 'properties' | 'leases' | 'payments' | 'reports';
 type RecordKind = 'lease' | 'terms' | 'due' | 'payment' | 'allocation' | 'expense';
 type RentalRecord = Lease | LeaseTerms | RentDue | RentPayment | RentAllocation | RentalExpense;
 type Values = Record<string, string>;
@@ -44,13 +44,12 @@ function valuesOf(record: RentalRecord): Values {
   return Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'id' && key !== 'revision_id').map(([key, value]) => [key, value === null ? '' : String(value)]));
 }
 
-export default function RealEstatePage({ registry, context, onChanged, onBusyChange, onNavigateRegistry, onNavigateFamily, onHelpRentals, initialTab = 'properties' }: {
+export default function RealEstatePage({ registry, context, onChanged, onBusyChange, onNavigateRegistry, onNavigateFamily, onHelpRentals, tab, onTabChange }: {
   registry: RegistrySnapshot; context: ViewContext; onChanged: () => Promise<void>;
   onBusyChange: (busy: boolean) => void; onNavigateRegistry: () => void;
   onNavigateFamily?: () => void; onHelpRentals?: () => void;
-  initialTab?: 'properties' | 'leases';
+  tab: RealEstateTab; onTabChange: (tab: RealEstateTab) => void;
 }) {
-  const [tab, setTab] = useState<Tab>(initialTab);
   const [properties, setProperties] = useState<PropertySnapshot | null>(null);
   const [rentals, setRentals] = useState<RentalSnapshot | null>(null);
   const [loadedKnowledge, setLoadedKnowledge] = useState<number | null | undefined>(undefined);
@@ -196,14 +195,14 @@ export default function RealEstatePage({ registry, context, onChanged, onBusyCha
       <div className="section-title"><div><h2>{title}</h2>{hint && <p>{hint}</p>}</div><button type="button" className={kind === 'lease' || kind === 'payment' ? 'button' : 'button secondary'} disabled={pending || readOnly || !!prerequisite[kind]} onClick={() => edit(kind)}>{addLabel}</button></div>
       {prerequisite[kind] && <p className="field-hint">{prerequisite[kind]}</p>}
       {kind === 'lease' && prerequisite.lease && !readOnly && <div className="button-row">
-        {!properties?.units.length && <button className="button secondary" type="button" disabled={pending} onClick={() => setTab('properties')}>Ouvrir Biens et unités</button>}
+        {!properties?.units.length && <button className="button secondary" type="button" disabled={pending} onClick={() => onTabChange('properties')}>Ouvrir Biens et unités</button>}
         {onNavigateFamily && !registry.entities.length && <button className="button secondary" type="button" disabled={pending} onClick={onNavigateFamily}>Ouvrir la liste des personnes</button>}
       </div>}
       {content}
     </section>;
 
   return <div className="registry-workspace real-estate-workspace">
-    <div className="module-tabs" role="group" aria-label="Sections immobilières">{([['properties', 'Biens et unités'], ['leases', 'Baux et échéances'], ['payments', 'Paiements et dépenses'], ['reports', 'Indicateurs locatifs']] as const).map(([id, label]) => <button key={id} type="button" className={`button ${tab === id ? '' : 'secondary'}`} aria-pressed={tab === id} disabled={pending || loading || childBusy} onClick={() => { setTab(id); setEditor(null); setRemoval(null); setGeneration(false); }}>{label}</button>)}</div>
+    <div className="module-tabs" role="group" aria-label="Sections immobilières">{([['properties', 'Biens et unités'], ['leases', 'Baux et échéances'], ['payments', 'Paiements et dépenses'], ['reports', 'Indicateurs locatifs']] as const).map(([id, label]) => <button key={id} type="button" className={`button ${tab === id ? '' : 'secondary'}`} aria-pressed={tab === id} disabled={pending || loading || childBusy} onClick={() => { onTabChange(id); setEditor(null); setRemoval(null); setGeneration(false); }}>{label}</button>)}</div>
     {loading && <p role="status">Chargement de l’immobilier et des locations…</p>}
     {error && <RegistryNotice error><strong>Opération impossible.</strong><p>{error}</p><p>En cas de conflit, rechargez les connaissances actuelles et rouvrez le formulaire. La confirmation d’enregistrement apparaît séparément ci-dessous.</p><button type="button" className="button secondary" disabled={pending || loading} onClick={() => { void reload(); }}>Recharger l’immobilier</button></RegistryNotice>}
     {message && <RegistryNotice>{message}</RegistryNotice>}

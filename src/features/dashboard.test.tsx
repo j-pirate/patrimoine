@@ -16,6 +16,7 @@ vi.mock('../services/api', async importOriginal => {
 });
 vi.mock('./dashboard-charts', () => ({
   DashboardHistoryChart: () => <section aria-label="Graphique historique" />,
+  DashboardCategorySummary: () => <section aria-label="Répartition par catégorie" />,
   DashboardAllocationChart: ({ title }: { title: string }) => <section aria-label={title} />,
   DashboardMembersChart: () => <section aria-label="Graphique des membres" />,
   DashboardCompanyChart: () => <section aria-label="Graphique des observations" />,
@@ -37,7 +38,7 @@ function answer(input: DashboardRequest, changes: Partial<DashboardReport> = {})
 async function open() {
   const p = props();
   const view = render(<DashboardPage {...p} />);
-  await screen.findByRole('heading', { name: 'Votre situation patrimoniale' });
+  await screen.findByRole('region', { name: 'Résultats du tableau de bord' });
   return { ...view, p, user: userEvent.setup() };
 }
 function deferred<T>() {
@@ -66,7 +67,9 @@ describe('Tableau de bord sourcé', () => {
     await user.click(screen.getByText('Détail des biens, dettes et calculs'));
     expect(screen.getByText('Banque réelle')).toBeVisible();
     expect(screen.getByText(/Ce sous-total n’est pas un net complet/)).toBeVisible();
-    await user.click(screen.getByText('Évolution et autres répartitions'));
+    expect(screen.getByRole('region', { name: 'Répartition par catégorie' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Graphique historique' })).toBeVisible();
+    await user.click(screen.getByText('Autres répartitions et variations'));
     expect(screen.getByText(/Cet écart ne mesure pas une performance/)).toBeVisible();
     await user.click(screen.getByText('Voir les références'));
     expect(screen.getByText(/Avant élimination : 1\s200,00 EUR/)).toBeVisible();
@@ -147,7 +150,7 @@ describe('Tableau de bord sourcé', () => {
     expect(screen.getByText(/aucun patrimoine net de société n’est déduit/)).toBeVisible();
     expect(screen.getByText(/Cette absence ne confirme pas un inventaire complet/)).toBeVisible();
     rerender(<DashboardPage {...p} context={{ ...p.context, personId: 'alice' }} />);
-    await screen.findByRole('heading', { name: 'Votre situation patrimoniale' });
+    await screen.findByRole('region', { name: 'Résultats du tableau de bord' });
     expect(screen.getByLabelText('Vue de société')).toHaveValue('');
     expect(screen.getByLabelText('Pays')).toBeEnabled();
   });
@@ -174,7 +177,7 @@ describe('Tableau de bord sourcé', () => {
     await user.click(screen.getByText('Filtres, période et export du rapport'));
     await user.click(screen.getByRole('button', { name: 'Exporter le rapport filtré' }));
     rerender(<DashboardPage {...p} context={{ ...p.context, personId: 'alice' }} />);
-    await screen.findByRole('heading', { name: 'Votre situation patrimoniale' });
+    await screen.findByRole('region', { name: 'Résultats du tableau de bord' });
     await act(async () => destination.resolve('/test/ancien-rapport.json'));
     expect(api.exportDashboardReport).not.toHaveBeenCalled();
     expect(screen.queryByText(/Le rapport filtré a été exporté/)).not.toBeInTheDocument();
@@ -198,12 +201,30 @@ describe('Tableau de bord sourcé', () => {
   });
 
   it('distingue un coffre neuf d’une couverture financière confirmée et fournit les premiers accès', async () => {
+    vi.mocked(api.getDashboard).mockImplementation(async input => answer(input, {
+      totals: { ...totals, known_assets_eur: '0.00', known_net_eur: '0.00', position_count: 0 }, positions: [],
+    }));
     const p = props();
     render(<DashboardPage {...p} registry={emptyRegistry} />);
-    await screen.findByRole('heading', { name: 'Construire une vue à partir de vos données' });
-    expect(screen.getByText(/Le tableau de bord se remplit à mesure de vos saisies/)).toBeVisible();
+    await screen.findByRole('region', { name: 'Résultats du tableau de bord' });
+    expect(screen.getByRole('heading', { name: 'Construire une vue à partir de vos données' })).toBeVisible();
+    expect(screen.getByText(/Les graphiques se remplissent à mesure de vos saisies/)).toBeVisible();
+    expect(screen.getByRole('article', { name: 'Patrimoine net' })).toHaveTextContent('Non calculable');
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Renseigner la famille' }));
     expect(p.onNavigate).toHaveBeenCalledExactlyOnceWith('family');
+  });
+
+  it('conserve les accès de première saisie après la création d’un membre sans biens', async () => {
+    vi.mocked(api.getDashboard).mockImplementation(async input => answer(input, {
+      totals: { ...totals, known_assets_eur: '0.00', known_net_eur: '0.00', position_count: 0 }, positions: [],
+    }));
+    const p = { ...props(), registry: { ...emptyRegistry, entities: [person] } };
+    render(<DashboardPage {...p} />);
+    await screen.findByRole('region', { name: 'Résultats du tableau de bord' });
+    expect(screen.getByText(/Ajoutez un bien ou un compte avec un montant/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Renseigner la famille' })).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ouvrir l’immobilier' }));
+    expect(p.onNavigate).toHaveBeenCalledExactlyOnceWith('property');
   });
 });

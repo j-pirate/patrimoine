@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { UserEvent } from '@testing-library/user-event';
 import App from './App';
 import { api } from './services/api';
 import type { RestoreInspection, VaultStatus } from './services/api';
 import type { DocumentLibrarySnapshot } from './services/documents-types';
+import type { PropertySnapshot } from './services/property-types';
+import type { RentalSnapshot } from './services/rental-types';
 import { emptyRegistry } from './services/registry-types';
 import { openModule } from './test/navigation';
 
@@ -25,6 +28,7 @@ const inspection: RestoreInspection = {
   source_generation_id: 'source', current_generation_id: 'current', mutation_sequence: 1,
 };
 const emptyDocuments: DocumentLibrarySnapshot = { documents: [], versions: [], links: [], targets: [], knowledge_sequence: 0 };
+const alice = { id: 'alice', revision_id: 'alice-r1', kind: 'person' as const, display_name: 'Alice Martin', first_name: 'Alice', last_name: 'Martin', birth_date: null, residence_country: 'FR', preferred_currency: 'EUR', activity: '', notes: '', archived: false };
 
 async function openPage(name: string) {
   const user = userEvent.setup();
@@ -34,10 +38,14 @@ async function openPage(name: string) {
   return user;
 }
 
-async function prepareRestore() {
-  const user = await openPage('Sauvegarde et export');
+async function inspectBackup(user: UserEvent) {
   await user.click(await screen.findByRole('button', { name: 'Choisir une sauvegarde à analyser' }));
   await screen.findByRole('heading', { name: 'Vérifier avant de restaurer' });
+}
+
+async function prepareRestore() {
+  const user = await openPage('Sauvegarde et export');
+  await inspectBackup(user);
   return user;
 }
 
@@ -177,16 +185,48 @@ describe('Documents', () => {
 });
 
 describe('Contexte familial du registre', () => {
-  it('revient au périmètre familial si le membre sélectionné n’existe pas dans le coffre restauré', async () => {
-    const person = { id: 'alice', revision_id: 'alice-r1', kind: 'person' as const, display_name: 'Alice Martin', first_name: null, last_name: null, birth_date: null, residence_country: 'FR', preferred_currency: 'EUR', activity: '', notes: '', archived: false };
-    vi.mocked(api.listRegistry).mockResolvedValueOnce({ ...emptyRegistry, entities: [person] }).mockResolvedValue(emptyRegistry);
-    const user = await prepareRestore();
-    await user.selectOptions(screen.getByLabelText('Périmètre de consultation'), person.id);
+  it('masque les contrôles sur la sauvegarde et conserve le contexte de consultation au retour', async () => {
+    vi.mocked(api.listRegistry).mockResolvedValue({ ...emptyRegistry, knowledge_sequence: 1, entities: [alice] });
+    vi.mocked(api.listRegistryAt).mockResolvedValue({ ...emptyRegistry, entities: [alice] });
+    const user = await openPage('Famille');
+    await user.selectOptions(screen.getByLabelText('Périmètre de consultation'), alice.id);
+    await user.click(screen.getByText('Date et historique', { selector: 'summary' }));
+    fireEvent.change(screen.getByLabelText('Date de référence'), { target: { value: '2025-06-30' } });
+    await user.selectOptions(screen.getByLabelText('Connaissances disponibles'), '0');
+    await waitFor(() => expect(screen.getByLabelText('Connaissances disponibles')).toBeEnabled());
+
+    await openModule(user, 'Sauvegarde et export');
+    expect(screen.getByText('La sauvegarde et les exports portent sur l’ensemble du coffre actuel.')).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Contexte patrimonial' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Lecture seule historique · séquence 0/)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Retour à Famille' }));
+    expect(screen.getByLabelText('Périmètre de consultation')).toHaveValue(alice.id);
+    expect(screen.getByLabelText('Date de référence')).toHaveValue('2025-06-30');
+    expect(screen.getByLabelText('Connaissances disponibles')).toHaveValue('0');
+
+    await openModule(user, 'Paramètres');
+    expect(screen.getByRole('region', { name: 'Contexte patrimonial' })).toBeVisible();
+    expect(screen.getByText(/Lecture seule historique · séquence 0/)).toBeVisible();
+  });
+
+  it('revient aux connaissances actuelles et au périmètre familial si le coffre restauré ne contient pas le membre sélectionné', async () => {
+    vi.mocked(api.listRegistry).mockResolvedValueOnce({ ...emptyRegistry, entities: [alice] }).mockResolvedValue(emptyRegistry);
+    vi.mocked(api.listRegistryAt).mockResolvedValue({ ...emptyRegistry, entities: [alice] });
+    const user = await openPage('Famille');
+    await user.selectOptions(screen.getByLabelText('Périmètre de consultation'), alice.id);
+    await user.click(screen.getByText('Date et historique', { selector: 'summary' }));
+    await user.selectOptions(screen.getByLabelText('Connaissances disponibles'), '0');
+    await waitFor(() => expect(screen.getByLabelText('Connaissances disponibles')).toBeEnabled());
+    await openModule(user, 'Sauvegarde et export');
+    await inspectBackup(user);
     await user.click(screen.getByRole('checkbox', { name: /Créer une sauvegarde de mon état actuel/ }));
     await user.click(screen.getByRole('button', { name: 'Confirmer le remplacement du coffre' }));
     await screen.findByText(/La sauvegarde a été restaurée/);
-    await waitFor(() => expect(screen.getByLabelText('Périmètre de consultation')).toHaveValue('family'));
-    expect(screen.queryByRole('option', { name: 'Alice Martin' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Retour à Famille' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Retour à Famille' }));
+    expect(screen.getByLabelText('Périmètre de consultation')).toHaveValue('family');
+    expect(screen.getByLabelText('Connaissances disponibles')).toHaveValue('current');
+    expect(screen.queryByRole('option', { name: alice.display_name })).not.toBeInTheDocument();
   });
 
   it('transmet le membre et la date globaux au contrôle des attributions', async () => {
@@ -212,6 +252,52 @@ describe('Contexte familial du registre', () => {
     await openPage('Famille');
     expect(await screen.findByRole('alert')).toHaveTextContent('Le registre local ne peut pas être lu');
     expect(screen.queryByRole('button', { name: 'Créer une personne' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Navigation de l’immobilier', () => {
+  const tabs = ['Biens et unités', 'Baux et échéances', 'Paiements et dépenses', 'Indicateurs locatifs'] as const;
+  const emptyProperties: PropertySnapshot = { properties: [], units: [], events: [], knowledge_sequence: 0 };
+  const emptyRentals: RentalSnapshot = { leases: [], lease_terms: [], lease_term_revisions: [], dues: [], payments: [], allocations: [], expenses: [], knowledge_sequence: 0 };
+  const tabButton = (name: (typeof tabs)[number]) => within(screen.getByRole('group', { name: 'Sections immobilières' })).getByRole('button', { name });
+
+  beforeEach(() => {
+    vi.mocked(api.listPropertiesAt).mockResolvedValue(emptyProperties);
+    vi.mocked(api.listRentalsAt).mockResolvedValue(emptyRentals);
+  });
+
+  it.each(tabs)('revient à %s et ouvre Biens et unités depuis le menu', async tab => {
+    const user = await openPage('Immobilier et loyers');
+    await waitFor(() => expect(tabButton(tab)).toBeEnabled());
+    await user.click(tabButton(tab));
+    expect(tabButton(tab)).toHaveAttribute('aria-pressed', 'true');
+    if (tab === 'Baux et échéances') {
+      await user.click(screen.getByRole('button', { name: 'Ouvrir la liste des personnes' }));
+    } else {
+      await openModule(user, 'Famille');
+    }
+    await user.click(screen.getByRole('button', { name: 'Retour à Immobilier et loyers' }));
+    expect(tabButton(tab)).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(tabButton(tab)).toBeEnabled());
+    await openModule(user, 'Famille');
+    await openModule(user, 'Immobilier et loyers');
+    expect(tabButton('Biens et unités')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('ouvre les onglets attendus depuis les deux aides immobilières', async () => {
+    const user = await openPage('Immobilier et loyers');
+    await waitFor(() => expect(tabButton('Paiements et dépenses')).toBeEnabled());
+    await user.click(tabButton('Paiements et dépenses'));
+    await user.click(screen.getByRole('button', { name: 'Aide sur les baux et loyers' }));
+    let tour = within(await screen.findByRole('dialog', { name: 'Découvrir Patrimoine' }));
+    await user.click(tour.getByRole('button', { name: 'Ouvrir les baux et échéances' }));
+    expect(tabButton('Baux et échéances')).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(tabButton('Baux et échéances')).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Aide sur cette rubrique' }));
+    tour = within(await screen.findByRole('dialog', { name: 'Découvrir Patrimoine' }));
+    await user.click(tour.getByRole('button', { name: 'Ouvrir l’immobilier' }));
+    expect(tabButton('Biens et unités')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Retour à Tableau de bord' })).toBeInTheDocument();
   });
 });
 

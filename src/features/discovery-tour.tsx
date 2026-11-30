@@ -25,9 +25,10 @@ const steps: TourStep[] = [
     description: 'Le patrimoine brut rassemble les biens et les droits. Déduisez les dettes et les autres obligations pour obtenir le patrimoine net.',
     instructions: [
       'Dans « Périmètre de consultation », choisissez la famille entière ou une personne pour voir sa part.',
-      'La répartition distingue notamment l’immobilier, les comptes, les espèces, les métaux et les participations. En cas de données manquantes, les sous-totaux connus et les alertes restent visibles.',
+      'Sous les trois montants, la répartition montre ce qui pèse le plus parmi les biens et les dettes. Chaque barre indique le montant connu de sa catégorie.',
+      'Le graphique d’évolution présente le net complet si deux dates ou plus permettent de le tracer. Vous pouvez aussi afficher les sous-totaux connus des biens et des dettes. Le tableau sous chaque graphique donne les montants exacts.',
     ],
-    illustration: 'Le choix du périmètre et les cartes Patrimoine brut, Dettes et obligations, Patrimoine net.', action: 'Ouvrir le tableau de bord',
+    illustration: 'Exemple fictif du tableau de bord avec les trois montants, la répartition par catégorie et l’évolution du patrimoine.', action: 'Ouvrir le tableau de bord',
   },
   {
     id: 'family', destination: 'family', title: 'Ajouter un membre de la famille',

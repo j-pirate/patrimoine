@@ -1,6 +1,6 @@
 # Tableaux de bord et rapports
 
-Guide du **12 novembre 2026, Europe/Paris**. Les [preuves de validation](../historique/validation-phase-9.md) distinguent les calculs exacts, les lectures historiques, l’interface et le parcours Linux. Les graphiques présentent les données enregistrées dans le coffre, sans jeu de démonstration ajouté à l’espace utilisateur.
+Guide mis à jour le **30 novembre 2026, Europe/Paris**. Les graphiques présentent les données enregistrées dans le coffre, sans jeu de démonstration ajouté à l’espace utilisateur. [Preuves de validation des calculs et des lectures historiques](../historique/validation-phase-9.md)
 
 ## Choisir le contexte et calculer
 
@@ -38,7 +38,9 @@ Les alertes de couverture du périmètre restent visibles après filtrage. Masqu
 
 ## Répartitions et comparaison des membres
 
-La **Répartition par catégorie** s’affiche dans le rapport. Ouvrez **Évolution et autres répartitions** pour voir les répartitions par **pays** et **devise d’origine**. Toutes reprennent les positions résiduelles du même rapport. Les montants exacts figurent dans les tables des graphiques, qui indiquent également le nombre de positions non calculables.
+La **Répartition par catégorie** se trouve sous les indicateurs et les alertes. Elle sépare les biens et les dettes et indique le montant connu à côté de chaque barre. Les deux groupes utilisent la même échelle. Un montant négatif s’étend à gauche du zéro. Ouvrez le tableau sous le graphique pour consulter toutes les catégories, leurs valeurs exactes et le nombre de positions non calculables.
+
+Ouvrez **Autres répartitions et variations** pour voir les répartitions par **pays** et **devise d’origine**. Toutes utilisent les positions résiduelles du même rapport. Avec un coffre où vous avez ajouté un membre sans encore inscrire de bien ou de compte, le tableau de bord propose toujours des accès à l’immobilier et aux comptes.
 
 La vue **Différences connues par membre** compare les bilans individuels calculés avec les mêmes D et K. Un prêt entre deux membres peut figurer dans chacun de leurs bilans, puis être neutralisé dans le bilan familial. Additionner les actifs bruts et les dettes brutes des membres ne remplace donc pas le calcul familial. Une différence individuelle connue garde les limites de son propre bilan.
 
@@ -48,7 +50,9 @@ La **Fréquence de l’historique** permet une lecture mensuelle ou annuelle ent
 
 Tous les points utilisent les connaissances K sélectionnées. Une correction apprise après K ne modifie pas la courbe de cet ancien état. Modifier D ou le début de période ne change pas la borne K du rapport.
 
-La série de patrimoine net complet garde une lacune lorsqu’un point n’est pas calculable. La vue **Sous-totaux connus** permet de consulter séparément les informations disponibles ; sa courbe ne certifie pas que le périmètre est exhaustif. Les tables de l’historique exposent dates, valeurs et états, y compris sans lecture visuelle du graphique.
+Le graphique **Évolution patrimoniale** affiche le patrimoine net complet par défaut quand au moins deux dates permettent de le tracer. Sinon, il présente les **Sous-totaux connus** en distinguant les biens et les dettes. Utilisez les deux boutons du graphique pour passer d’une vue à l’autre.
+
+Une date sans montant utilisable laisse une lacune. Les zéros établis peuvent être tracés et les sous-totaux connus peuvent être partiels. Ouvrez le tableau sous le graphique pour retrouver tous les points avec leurs dates, leurs valeurs exactes, leur état et leurs sources.
 
 La variation entre les deux bornes est une différence de stocks. Elle peut inclure des changements de droits, de périmètre, de valeurs, de change et des mouvements réels. Elle n’est pas un rendement d’investissement ; un apport n’est pas présenté comme une plus-value par cette seule différence.
 

@@ -7,6 +7,7 @@ import RegistryPage from './features/registry';
 import ExchangeRatesPage from './features/exchange-rates';
 import HistoryPage from './features/history';
 import RealEstatePage from './features/real-estate';
+import type { RealEstateTab } from './features/real-estate';
 import TreasuryPage from './features/treasury';
 import DebtsPage from './features/debts';
 import FinancialPanel from './features/financial-report';
@@ -45,6 +46,7 @@ const sections = [
 ] as const;
 type Page = (typeof sections)[number][0];
 type CashSection = 'exchange' | 'cash';
+type NavigationEntry = { page: Page; cashSection: CashSection; estateTab: RealEstateTab };
 type BusyListener = (busy: boolean) => void;
 
 const navigationGroups: { label?: string; pages: Page[] }[] = [
@@ -54,8 +56,7 @@ const navigationGroups: { label?: string; pages: Page[] }[] = [
   { label: 'Outils et réglages', pages: ['documents', 'history', 'settings'] },
 ];
 
-const pageDescriptions: Record<Page, string> = {
-  overview: 'Consultez vos biens, vos dettes et le total qui en résulte.',
+const pageDescriptions: Record<Exclude<Page, 'overview'>, string> = {
   family: 'Retrouvez les membres de votre famille et les personnes liées à vos biens.',
   assets: 'Retrouvez vos biens, leurs propriétaires et les valeurs enregistrées.',
   property: 'Retrouvez vos biens, leurs estimations et les loyers qui leur sont liés.',
@@ -66,7 +67,7 @@ const pageDescriptions: Record<Page, string> = {
   debt: 'Suivez les montants empruntés ou prêtés et les remboursements.',
   documents: 'Conservez vos justificatifs dans votre coffre et reliez-les à un bien ou une personne.',
   history: 'Retrouvez les modifications enregistrées et consultez un état antérieur du coffre.',
-  backup: 'Protégez votre coffre avec une copie complète ou exportez les données pour les consulter ailleurs.',
+  backup: 'La sauvegarde et les exports portent sur l’ensemble du coffre actuel.',
   help: 'Apprenez à utiliser Patrimoine ou reprenez vos premières saisies.',
   settings: 'Personnalisez le nom de votre espace et sa devise d’affichage.',
 };
@@ -127,7 +128,7 @@ function Notice({ children, kind = 'info' }: { children: ReactNode; kind?: 'info
 
 export default function App() {
   const [page, setPage] = useState<Page>('overview');
-  const [navigationTrail, setNavigationTrail] = useState<{ page: Page; cashSection: CashSection }[]>([]);
+  const [navigationTrail, setNavigationTrail] = useState<NavigationEntry[]>([]);
   const [cashSection, setCashSection] = useState<CashSection>('cash');
   const [status, setStatus] = useState<VaultStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -136,7 +137,8 @@ export default function App() {
   const [entryPending, setEntryPending] = useState(false);
   const [onboardingRequest, setOnboardingRequest] = useState(0);
   const [tourStep, setTourStep] = useState<TourStepId | null>(null);
-  const [estateStart, setEstateStart] = useState<{ tab: 'properties' | 'leases'; revision: number }>({ tab: 'properties', revision: 0 });
+  const [estateTab, setEstateTab] = useState<RealEstateTab>('properties');
+  const [estateRevision, setEstateRevision] = useState(0);
   const busy = operationPending || entryPending;
   const [writeMessage, setWriteMessage] = useState('');
   const [settingsDraft, setSettingsDraft] = useState<Settings | null>(null);
@@ -206,10 +208,13 @@ export default function App() {
     await refreshAll();
   }, [refreshAll]);
   useEffect(() => { void refresh(); void refreshRegistry().catch(() => undefined); void refreshHistory(); }, [refresh, refreshRegistry, refreshHistory]);
-  const navigate = (next: Page, section: CashSection = 'cash') => {
+  const navigate = (next: Page, section: CashSection = 'cash', propertyTab?: RealEstateTab) => {
     if (next === 'cash') setCashSection(section);
-    if (next === 'property' && page !== 'property') setEstateStart({ tab: 'properties', revision: 0 });
-    if (next !== page) setNavigationTrail(trail => [...trail, { page, cashSection }]);
+    if (next === 'property' && (page !== 'property' || propertyTab !== undefined)) {
+      setEstateTab(propertyTab ?? 'properties');
+      if (page === 'property') setEstateRevision(revision => revision + 1);
+    }
+    if (next !== page) setNavigationTrail(trail => [...trail, { page, cashSection, estateTab }]);
     setPage(next);
   };
   const previous = navigationTrail.at(-1);
@@ -217,6 +222,7 @@ export default function App() {
     if (!previous) return;
     setNavigationTrail(trail => trail.slice(0, -1));
     setCashSection(previous.cashSection);
+    if (previous.page === 'property') setEstateTab(previous.estateTab);
     setPage(previous.page);
   }
   const navigateSearch = (next: string) => {
@@ -230,8 +236,7 @@ export default function App() {
       return;
     }
     if (destination === 'property' || destination === 'rentals') {
-      navigate('property');
-      setEstateStart(current => ({ tab: destination === 'rentals' ? 'leases' : 'properties', revision: current.revision + 1 }));
+      navigate('property', 'cash', destination === 'rentals' ? 'leases' : 'properties');
       return;
     }
     navigate(destination);
@@ -260,9 +265,9 @@ export default function App() {
           {previous && <button type="button" className="text-button" disabled={busy} onClick={goBack}><span aria-hidden="true">← </span>Retour à {sectionTitle(previous.page)}</button>}
           {registry && !registryLoading && !knowledgeLoading && <GlobalSearch registry={registry} context={context} disabled={busy} onNavigate={navigateSearch} />}
         </header>
-        <main id="content" tabIndex={-1} aria-busy={busy || loading}>
+        <main id="content" className={page === 'overview' ? 'dashboard-page' : undefined} tabIndex={-1} aria-busy={busy || loading}>
           <div className="page-heading">
-            <div><h1 ref={headingRef} tabIndex={-1}>{sectionTitle(page)}</h1><p>{pageDescriptions[page]}</p></div>
+            <div><h1 ref={headingRef} tabIndex={-1}>{sectionTitle(page)}</h1>{page !== 'overview' && <p>{pageDescriptions[page]}</p>}</div>
             {helpStep && <button type="button" className="button secondary small-button page-help" disabled={busy} onClick={() => setTourStep(helpStep)}>Aide sur cette rubrique</button>}
           </div>
           {loading && <p role="status" className="muted">Ouverture du coffre local…</p>}
@@ -276,8 +281,12 @@ export default function App() {
             </div>
           </section>}
           {status && page !== 'help' && <>
-            <ViewControls registry={registry} context={context} history={history} busy={busy} loading={registryLoading} setContext={setContext} chooseSequence={chooseSequence} />
-            {context.knowledgeSequence != null && <Notice>Lecture seule historique · séquence {context.knowledgeSequence}. Les paramètres, sauvegardes et exports intégraux concernent toujours le coffre actuel. <button type="button" className="text-button" disabled={busy || knowledgeLoading} onClick={() => chooseSequence(null)}>Revenir aux données actuelles</button></Notice>}
+            {page !== 'backup' && <ViewControls registry={registry} context={context} history={history} busy={busy} loading={registryLoading} setContext={setContext} chooseSequence={chooseSequence} />}
+            {context.knowledgeSequence != null && <div className="notice notice-history" role="status">
+              Lecture seule historique · séquence {context.knowledgeSequence}.{' '}
+              {page !== 'overview' && 'Les paramètres, sauvegardes et exports intégraux concernent toujours le coffre actuel. '}
+              <button type="button" className="text-button" disabled={busy || knowledgeLoading} onClick={() => chooseSequence(null)}>Revenir aux données actuelles</button>
+            </div>}
             {readableRegistry && entryAction && !status.recovery_required && <PageEntry key={`${status.generation_id}:${page}:${context.personId}:${context.date}:${context.knowledgeSequence}`} action={entryAction} registry={readableRegistry} date={context.date} displayCurrency={status.settings.display_currency} disabled={busy || registryLoading || context.knowledgeSequence != null} onHelp={page === 'property' ? () => setTourStep('property') : undefined} onSaved={afterMutation} onBusyChange={setEntryPending} />}
             {page === 'overview' && <>
               {registryLoading && <p role="status">Chargement du périmètre patrimonial…</p>}
@@ -301,7 +310,7 @@ export default function App() {
                 {page === 'cash' && <CashWorkspace {...moduleProps} section={cashSection} onSectionChange={setCashSection} entryPending={entryPending} onNavigateRegistry={openAssets} />}
                 {page === 'bank' && <TreasuryPage {...moduleProps} mode="bank" onNavigateRegistry={openAssets} />}
                 {page === 'debt' && <DebtsPage {...moduleProps} onNavigateTreasury={openBank} />}
-                {page === 'property' && <RealEstatePage {...moduleProps} key={estateStart.revision} initialTab={estateStart.tab} onHelpRentals={() => setTourStep('rentals')} onNavigateFamily={() => navigate('family')} onNavigateRegistry={openAssets} />}
+                {page === 'property' && <RealEstatePage {...moduleProps} key={estateRevision} tab={estateTab} onTabChange={setEstateTab} onHelpRentals={() => setTourStep('rentals')} onNavigateFamily={() => navigate('family')} onNavigateRegistry={openAssets} />}
                 {page === 'metals' && <Suspense fallback={<p role="status">Ouverture du module métaux…</p>}><MetalsPage {...moduleProps} onNavigateRegistry={openAssets} /></Suspense>}
                 {page === 'companies' && <CompaniesWorkspace {...moduleProps} onNavigateTreasury={openBank} />}
                 {page === 'assets' && <AssetsWorkspace {...moduleProps} />}

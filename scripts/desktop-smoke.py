@@ -1557,9 +1557,13 @@ def dashboard_scenarios(driver, artifacts, steps, phase6, phase7):
     require(driver.execute("return document.querySelector('[aria-label=\"Patrimoine net\"] strong').dataset.value;") == "unknown", "L'interface présente un patrimoine net complet fictif")
     wait_text(driver, "355\u202f949,88 EUR")
     driver.capture_section(".dashboard-total-grid", artifacts / "dashboard-family.png")
-    driver.execute("document.querySelector('.dashboard-advanced').open = true; document.querySelector('.dashboard-advanced .dashboard-chart-table summary').click();")
+    driver.click("//*[contains(@class, 'dashboard-history-chart')]//summary[normalize-space(.)='Consulter les valeurs exactes de l’historique']")
     wait_text(driver, "Historique des positions calculées en EUR")
-    require(driver.execute("return document.querySelector('.dashboard-advanced .dashboard-chart-table').querySelectorAll('tbody tr').length;") == len(family["history"]), "Le tableau accessible n'expose pas tous les points réels")
+    historical_rows = driver.execute("""
+        const table = document.querySelector('.dashboard-history-chart .dashboard-chart-table table');
+        return table?.querySelectorAll('tbody tr').length;
+    """)
+    require(historical_rows == len(family["history"]), "Le tableau accessible n'expose pas tous les points réels")
     steps.append({"name": "dashboard_family_exact_residual_allocations_partial_net_and_historical_chart", "status": "passed", "source_sequence": source_k, "points": len(family["history"])})
 
     filtered_request = {**request, "filters": {**request["filters"], "category": "or"}}

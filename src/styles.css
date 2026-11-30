@@ -143,6 +143,9 @@ textarea { display: block; width: 100%; min-height: 95px; resize: vertical; padd
 .view-history-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
 .view-history-fields input, .view-history-fields select { margin-top: 6px; }
 .view-history-fields p { font-size: .77rem; margin: 6px 0 0; line-height: 1.6; }
+.dashboard-page .page-heading { margin-bottom: 14px; }
+.dashboard-page .context-bar { padding-block: 9px; margin-bottom: 14px; }
+.dashboard-page .notice-history { padding: 8px 14px; margin-bottom: 14px; }
 .advanced-disclosure { margin-block: 14px; }
 .advanced-disclosure > summary { margin-bottom: 6px; }
 .fx-trace { font-size: .8rem; overflow-wrap: anywhere; }

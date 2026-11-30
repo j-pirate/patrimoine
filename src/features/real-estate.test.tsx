@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +8,7 @@ import type { Entity, RegistrySnapshot } from '../services/registry-types';
 import type { PropertySnapshot } from '../services/property-types';
 import type { Lease, LeaseTerms, RentDue, RentalReport, RentalSnapshot, RentPayment } from '../services/rental-types';
 import RealEstatePage from './real-estate';
+import type { RealEstateTab } from './real-estate';
 
 vi.mock('../services/api', async importOriginal => {
   const actual = await importOriginal<typeof import('../services/api')>();
@@ -42,10 +44,15 @@ const report: RentalReport = {
   warnings: [{ code: 'financing_missing', object_id: 'scope', message: 'Les financements ne sont pas inventoriés.' }],
 };
 
+function Workspace(props: Omit<Parameters<typeof RealEstatePage>[0], 'tab' | 'onTabChange'>) {
+  const [tab, setTab] = useState<RealEstateTab>('properties');
+  return <RealEstatePage {...props} tab={tab} onTabChange={setTab} />;
+}
+
 async function open(knowledgeSequence: number | null = null, registrySnapshot = registry) {
   const onChanged = vi.fn().mockResolvedValue(undefined);
   const props = { registry: registrySnapshot, context: { personId: null as string | null, date: '2026-03-31', knowledgeSequence }, onChanged, onBusyChange: vi.fn(), onNavigateRegistry: vi.fn() };
-  const view = render(<RealEstatePage {...props} />);
+  const view = render(<Workspace {...props} />);
   await screen.findByRole('heading', { name: 'Vos biens immobiliers' });
   return { user: userEvent.setup(), onChanged, props, ...view };
 }
@@ -72,7 +79,7 @@ describe('Locations, encaissements et indicateurs', () => {
     vi.mocked(api.listPropertiesAt).mockResolvedValue(refreshedProperties);
     vi.mocked(api.listRentalsAt).mockResolvedValue({ ...rentals, knowledge_sequence: 28 });
     onChanged.mockImplementationOnce(async () => {
-      rerender(<RealEstatePage {...props} registry={{ ...registry, knowledge_sequence: 28 }} />);
+      rerender(<Workspace {...props} registry={{ ...registry, knowledge_sequence: 28 }} />);
     });
     await user.click(screen.getByRole('button', { name: 'Modifier la fiche de Maison de test' }));
     await user.type(screen.getByLabelText('Ville'), 'Lyon');
@@ -325,7 +332,7 @@ describe('Locations, encaissements et indicateurs', () => {
     expect(screen.getByRole('heading', { name: 'Vos biens immobiliers' })).toBeVisible();
     vi.mocked(api.listPropertiesAt).mockRejectedValue({ message: 'La borne historique est indisponible.' });
     vi.mocked(api.listRentalsAt).mockRejectedValue({ message: 'La borne historique est indisponible.' });
-    rerender(<RealEstatePage {...props} context={{ ...props.context, knowledgeSequence: 0 }} />);
+    rerender(<Workspace {...props} context={{ ...props.context, knowledgeSequence: 0 }} />);
     expect(await screen.findByText('La borne historique est indisponible.')).toBeVisible();
     expect(screen.queryByRole('heading', { name: 'Vos biens immobiliers' })).not.toBeInTheDocument();
     expect(screen.queryByText('A · Logement A')).not.toBeInTheDocument();
