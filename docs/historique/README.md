@@ -2,6 +2,7 @@
 
 ## Rapports des versions publiées
 
+- [Patrimoine 0.3.0, tableau de bord et navigation](../../distribution/0.3.0-popos22.04/README.md#vérifications)
 - [Patrimoine 0.2.1 et vérification de l’aide intégrée](../../distribution/0.2.1-popos22.04/README.md#vérifications)
 - [Patrimoine 0.2.0 et qualification de l’AppImage](../projet/ergonomie-0.2.0.md)
 - [Validation des corrections de Patrimoine 0.1.2](../projet/validation-corrections-0.1.2.md)

@@ -1,0 +1,27 @@
+{
+  "status": "passed",
+  "application": "/application/Patrimoine_0.3.0_amd64.AppImage",
+  "steps": [
+    {
+      "name": "help_launch_keyboard_next_previous_escape_and_focus",
+      "status": "passed"
+    },
+    {
+      "name": "all_tutorial_images_decode_from_local_package_and_demo_has_no_writes",
+      "status": "passed",
+      "tutorials": 8,
+      "distinct_packaged_illustrations": 8
+    },
+    {
+      "name": "contextual_family_and_rentals_help_reaches_the_actual_leases_tab",
+      "status": "passed"
+    },
+    {
+      "name": "tour_is_optional_after_onboarding_and_preserves_empty_vault",
+      "status": "passed"
+    }
+  ],
+  "started_at": "2026-11-30T18:16:36.812222+00:00",
+  "completed_at": "2026-11-30T18:16:53.320976+00:00",
+  "appimage_sha256": "24c49e91d8431f4420b5386da6788225c6aa87fcdedd7c81da86b39e7db33e7d"
+}

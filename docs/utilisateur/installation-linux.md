@@ -1,12 +1,12 @@
 # Installation, mise à jour et récupération Linux
 
-La version **0.2.1** pour **Pop!_OS 22.04 et Ubuntu 22.04, x86_64** est construite sur Ubuntu 22.04. Sa page réunit l’AppImage, les empreintes et le kit de récupération. [Téléchargements 0.2.1](../../distribution/0.2.1-popos22.04/README.md)
+La version **0.3.0** pour **Pop!_OS 22.04 et Ubuntu 22.04, x86_64** est construite sur Ubuntu 22.04. Sa page réunit l’AppImage, les empreintes et le kit de récupération. [Téléchargements 0.3.0](../../distribution/0.3.0-popos22.04/README.md)
 
-Vérifiez votre distribution avant de choisir un paquet. [Toutes les versions, y compris 0.2.0 et 0.1.2](../../distribution/README.md)
+Vérifiez votre distribution avant de choisir un paquet. [Toutes les versions, y compris 0.2.1 et 0.2.0](../../distribution/README.md)
 
 ## Choisir le paquet
 
-Les commandes ci-dessous utilisent `Patrimoine_0.2.1_amd64.AppImage`, qui cible une session graphique Linux sur processeur x86_64. Pour Debian 13, la page des versions indique le paquet disponible et son mode de téléchargement. [Paquets Linux par distribution](../../distribution/README.md)
+Les commandes ci-dessous utilisent `Patrimoine_0.3.0_amd64.AppImage`, qui cible une session graphique Linux sur processeur x86_64. Pour Debian 13, la page des versions indique le paquet disponible et son mode de téléchargement. [Paquets Linux par distribution](../../distribution/README.md)
 
 L’AppImage contient le programme et son interface. Node, npm, Rust, un serveur et un compte externe ne sont pas nécessaires pour l’utiliser. Les outils de développement du [guide technique](../technique/developpement-linux.md) servent uniquement à construire ou vérifier les sources. Les lecteurs de documents et outils bureautiques sont séparés : l’export d’un original ne dépend pas de la présence d’un lecteur associé.
 
@@ -18,7 +18,7 @@ Dans le dossier contenant les fichiers livrés :
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-Vérifiez que `Patrimoine_0.2.1_amd64.AppImage` figure parmi les fichiers marqués `OK`. En cas d’échec, téléchargez de nouveau l’AppImage et le fichier d’empreintes depuis la même page de version. Les notices des composants tiers accompagnent le paquet. [Inventaire des licences](../technique/licences-tierces.md)
+Vérifiez que `Patrimoine_0.3.0_amd64.AppImage` figure parmi les fichiers marqués `OK`. En cas d’échec, téléchargez de nouveau l’AppImage et le fichier d’empreintes depuis la même page de version. Les notices des composants tiers accompagnent le paquet. [Inventaire des licences](../technique/licences-tierces.md)
 
 ## Installer pour son compte Linux
 
@@ -26,8 +26,8 @@ Un fichier AppImage peut être conservé dans un dossier personnel. Par exemple,
 
 ```bash
 mkdir -p "$HOME/.local/opt/patrimoine"
-install -m 755 Patrimoine_0.2.1_amd64.AppImage "$HOME/.local/opt/patrimoine/Patrimoine_0.2.1_amd64.AppImage"
-"$HOME/.local/opt/patrimoine/Patrimoine_0.2.1_amd64.AppImage"
+install -m 755 Patrimoine_0.3.0_amd64.AppImage "$HOME/.local/opt/patrimoine/Patrimoine_0.3.0_amd64.AppImage"
+"$HOME/.local/opt/patrimoine/Patrimoine_0.3.0_amd64.AppImage"
 ```
 
 Cette copie du programme ne demande pas de privilèges administrateur. L’installation des bibliothèques système éventuellement manquantes dépend de l’administration du poste ; elle n’est pas effectuée automatiquement par Patrimoine.
@@ -35,7 +35,7 @@ Cette copie du programme ne demande pas de privilèges administrateur. L’insta
 Si le système ne permet pas le montage FUSE utilisé par le format AppImage, le mode d’extraction du paquet permet un lancement sans ce montage :
 
 ```bash
-APPIMAGE_EXTRACT_AND_RUN=1 "$HOME/.local/opt/patrimoine/Patrimoine_0.2.1_amd64.AppImage"
+APPIMAGE_EXTRACT_AND_RUN=1 "$HOME/.local/opt/patrimoine/Patrimoine_0.3.0_amd64.AppImage"
 ```
 
 Ce mode décompresse le programme dans un espace temporaire pour l’exécuter. Il utilise le même emplacement de données que le lancement ordinaire.
@@ -44,12 +44,12 @@ Dans un coffre neuf, choisissez **Commencer la configuration** ou **Passer et ac
 
 ## Dépanner le lancement
 
-Si le double-clic échoue, lancez l’AppImage depuis un terminal pour lire le message. Si vous êtes dans le dossier de téléchargement, utilisez `./Patrimoine_0.2.1_amd64.AppImage`.
+Si le double-clic échoue, lancez l’AppImage depuis un terminal pour lire le message. Si vous êtes dans le dossier de téléchargement, utilisez `./Patrimoine_0.3.0_amd64.AppImage`.
 
 | Message ou symptôme | Vérification |
 | --- | --- |
 | Erreur mentionnant FUSE ou le montage | Relancez avec `APPIMAGE_EXTRACT_AND_RUN=1` devant la commande. Le mode par extraction utilise votre coffre habituel. |
-| `Permission refusée` | Rendez le fichier exécutable avec `chmod u+x Patrimoine_0.2.1_amd64.AppImage`. Si son dossier interdit l’exécution, installez-le dans votre dossier personnel comme indiqué plus haut. |
+| `Permission refusée` | Rendez le fichier exécutable avec `chmod u+x Patrimoine_0.3.0_amd64.AppImage`. Si son dossier interdit l’exécution, installez-le dans votre dossier personnel comme indiqué plus haut. |
 | `GLIBC_… not found`, `GLIBCXX_… not found` ou `CXXABI_… not found` | Comparez le nom du paquet à votre système. Sur Pop!_OS 22.04, prenez l’AppImage Pop!_OS / Ubuntu 22.04. L’extraction ne change pas les bibliothèques requises. Conservez les bibliothèques gérées par votre distribution. |
 | Fichier absent ou empreinte incorrecte | Vérifiez le nom dans le terminal avec `ls -l`. Téléchargez le fichier AppImage complet depuis la page de version et faites la vérification SHA-256 avant de le relancer. |
 
@@ -78,7 +78,7 @@ Avant de changer de paquet :
 
 Le paquet ne se met pas à jour automatiquement. Garder des noms versionnés permet de choisir explicitement le programme à lancer ; un raccourci éventuel doit viser le paquet choisi.
 
-Les versions 0.1.2, 0.2.0 et 0.2.1 utilisent le schéma SQLite 6. Lors d’une mise à jour sur un coffre déjà renseigné, vos données s’ouvrent directement. La configuration guidée reste disponible depuis **Aide**.
+Les versions 0.1.2, 0.2.0, 0.2.1 et 0.3.0 utilisent le schéma SQLite 6. Lors d’une mise à jour sur un coffre déjà renseigné, vos données s’ouvrent directement. La configuration guidée reste disponible depuis **Aide**.
 
 ## Revenir à la version précédente
 
@@ -89,7 +89,7 @@ Une future migration peut rendre le retour direct incompatible. Dans ce cas, gar
 Pour ouvrir explicitement un coffre séparé, le programme accepte `PATRIMOINE_DATA_DIR` avec un chemin absolu. Exemple à adapter à un dossier personnel durable et neuf :
 
 ```bash
-PATRIMOINE_DATA_DIR=/chemin/absolu/coffre-recuperation ./Patrimoine_0.2.1_amd64.AppImage
+PATRIMOINE_DATA_DIR=/chemin/absolu/coffre-recuperation ./Patrimoine_0.3.0_amd64.AppImage
 ```
 
 Cette option permet un essai de récupération sans sélectionner le coffre habituel. Ne pas utiliser un dossier temporaire pour y conserver les seules données réelles.
@@ -138,7 +138,7 @@ Pour retrouver un original, joindre `document_versions.blob_sha256` à `document
 
 ## Reconstruire le CSV sans binaire applicatif
 
-Le kit publié avec la version 0.2.0 sert aux coffres au schéma 6, y compris ceux de la version 0.2.1. Il contient le lecteur et ses six migrations. Il utilise Python 3.10 ou plus récent et SQLite 3.37 ou plus récent. [Kit de récupération](../../distribution/0.2.0-popos22.04/Patrimoine_0.2.0_recuperation.zip) · [Source de recover-csv.py](../../scripts/recover-csv.py)
+Le kit publié avec la version 0.2.0 sert aux coffres au schéma 6, y compris ceux de la version 0.3.0. Il contient le lecteur et ses six migrations. Il utilise Python 3.10 ou plus récent et SQLite 3.37 ou plus récent. [Kit de récupération](../../distribution/0.2.0-popos22.04/Patrimoine_0.2.0_recuperation.zip) · [Source de recover-csv.py](../../scripts/recover-csv.py)
 
 Décompressez le kit, ouvrez son dossier et lancez les commandes suivantes en adaptant le chemin de l’archive CSV.
 
@@ -157,6 +157,6 @@ Le [guide des documents et formats](documents-et-portabilite.md) détaille CSV, 
 
 ## Portée de la qualification et signalement
 
-Les essais de lancement, de mise à jour et d’utilisation sont décrits pour chaque AppImage. Les performances à très grand volume et les parcours d’accessibilité font l’objet de mesures distinctes. [Vérifications de la version 0.2.1](../../distribution/0.2.1-popos22.04/README.md#vérifications) · [Mesures historiques des volumes et de l’accessibilité](../historique/validation-phase-10.md)
+Les essais de lancement, de mise à jour et d’utilisation sont décrits pour chaque AppImage. Les performances à très grand volume et les parcours d’accessibilité font l’objet de mesures distinctes. [Vérifications de la version 0.3.0](../../distribution/0.3.0-popos22.04/README.md#vérifications) · [Mesures historiques des volumes et de l’accessibilité](../historique/validation-phase-10.md)
 
 Pour signaler un problème, conserver la version du paquet, la distribution et l’architecture, l’action effectuée, le message exact et les dates D/K pertinentes. Ne pas joindre un coffre ou des documents personnels à un signalement public. Les traces et fixtures de validation du dépôt sont synthétiques. L’application n’envoie pas de télémétrie et ne requiert ni service distant ni compte externe.

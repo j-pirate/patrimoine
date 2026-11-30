@@ -1,0 +1,164 @@
+{
+  "application": "/application/Patrimoine_0.3.0_amd64.AppImage",
+  "started_at": "2026-11-30T18:15:33.281528+00:00",
+  "status": "passed",
+  "coffre_vide": {
+    "raccourcis": [
+      "Renseigner la famille",
+      "Ouvrir l’immobilier",
+      "Ouvrir les comptes bancaires"
+    ],
+    "navigation_immobilier_au_clavier": true,
+    "retour_baux_au_clavier": true,
+    "aide_baux": true,
+    "menu_biens": true
+  },
+  "zeros_et_lacunes": {
+    "date_inconnue": "2026-05-31",
+    "date_zero": "2026-06-30",
+    "net_par_defaut": true
+  },
+  "un_membre": {
+    "famille_et_membre": true,
+    "raccourci_bancaire_au_clavier": true,
+    "sequence": 1
+  },
+  "montant_negatif": {
+    "left": 0,
+    "width": 100,
+    "zero": 100,
+    "amount": "-250,25 EUR"
+  },
+  "dimensions": {
+    "900": {
+      "categoryRowBox": [
+        269,
+        984,
+        851,
+        1013
+      ],
+      "sections": [
+        {
+          "title": "Répartition par catégorie",
+          "bounds": [
+            244,
+            508,
+            876,
+            1068
+          ]
+        },
+        {
+          "title": "Évolution patrimoniale",
+          "bounds": [
+            244,
+            1084,
+            876,
+            1590
+          ]
+        }
+      ],
+      "viewport": [
+        900,
+        650
+      ],
+      "pageWidth": 900,
+      "textBoxes": [
+        [
+          269,
+          467
+        ]
+      ],
+      "longLabel": "Financements et dettes locatives99 000,00 EUR",
+      "categoryAmount": "99 000,00 EUR",
+      "categoryAmountBox": [
+        757,
+        984,
+        851,
+        1001
+      ]
+    },
+    "1280": {
+      "categoryRowBox": [
+        315,
+        967,
+        734,
+        996
+      ],
+      "sections": [
+        {
+          "title": "Répartition par catégorie",
+          "bounds": [
+            290,
+            472,
+            759,
+            1051
+          ]
+        },
+        {
+          "title": "Évolution patrimoniale",
+          "bounds": [
+            775,
+            472,
+            1244,
+            1015
+          ]
+        }
+      ],
+      "viewport": [
+        1280,
+        860
+      ],
+      "pageWidth": 1280,
+      "textBoxes": [
+        [
+          315,
+          513
+        ]
+      ],
+      "longLabel": "Financements et dettes locatives99 000,00 EUR",
+      "categoryAmount": "99 000,00 EUR",
+      "categoryAmountBox": [
+        640,
+        967,
+        734,
+        984
+      ]
+    }
+  },
+  "historique_900": {
+    "categoryTop": 575,
+    "viewport": [
+      900,
+      650
+    ],
+    "pageWidth": 900
+  },
+  "historique": {
+    "points_exacts": 12,
+    "net_complet_sans_courbe": true,
+    "sous_totaux_par_defaut": true
+  },
+  "categories_documentees": 9,
+  "membre": {
+    "montant_connu": "244242.30",
+    "date": "2026-11-21",
+    "sequence": 120
+  },
+  "sauvegarde": {
+    "portee_annoncee": true,
+    "selecteurs_absents": true,
+    "contexte_retabli": true
+  },
+  "connaissances": {
+    "etat_initial": true,
+    "aucun_zero_deduit": true,
+    "retour_sequence": 120
+  },
+  "filtre_et_export": {
+    "categorie": "or",
+    "montant_connu": "1707.58"
+  },
+  "detail_societe_et_lecture_seule": true,
+  "completed_at": "2026-11-30T18:16:06.207807+00:00",
+  "appimage_sha256": "24c49e91d8431f4420b5386da6788225c6aa87fcdedd7c81da86b39e7db33e7d"
+}
