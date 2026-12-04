@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, displayCurrencies, errorMessage } from '../services/api';
 import type { VaultStatus } from '../services/api';
-import type { DashboardFilters, DashboardReport, DashboardRequest, DashboardTotals } from '../services/dashboard-types';
+import type { DashboardFilters, DashboardPosition, DashboardReport, DashboardRequest, DashboardTotals } from '../services/dashboard-types';
 import type { CompanyReport } from '../services/companies-types';
 import type { RegistrySnapshot } from '../services/registry-types';
 import { DashboardAllocationChart, DashboardCategorySummary, DashboardCompanyChart, DashboardHistoryChart, DashboardMembersChart } from './dashboard-charts';
@@ -149,7 +149,7 @@ export default function DashboardPage({ registry, context, status, onNavigate }:
       </section>}
       {report && <>
         {report.filters_applied && <RegistryNotice>Les montants correspondent aux filtres choisis. Les alertes restent celles du périmètre complet.</RegistryNotice>}
-        {report.totals && <Totals totals={report.totals} />}
+        {report.totals && <Totals totals={report.totals} positions={report.positions} />}
         {!!report.warnings.length && <Alerts report={report} />}
         {firstPositions && !hasHistoricalAmounts && charts ? <details className="card dashboard-disclosure">
           <summary>Données des graphiques</summary><div className="dashboard-disclosure-content">{charts}</div>
@@ -202,11 +202,25 @@ export default function DashboardPage({ registry, context, status, onNavigate }:
   </div>;
 }
 
-function Totals({ totals }: { totals: DashboardTotals }) {
+function Totals({ totals, positions }: { totals: DashboardTotals; positions: DashboardPosition[] }) {
+  const knownAssets = positions.some(row => row.side === 'asset' && row.exact_eur !== null);
+  const knownLiabilities = positions.some(row => row.side === 'liability' && row.exact_eur !== null);
   return <div className="dashboard-total-grid">
-    <article className="dashboard-metric" aria-label="Patrimoine brut"><span className="dashboard-metric-label">Patrimoine brut</span><strong data-value={totals.assets_eur ?? 'unknown'}>{amount(totals.assets_eur)}</strong><p>{totals.assets_eur === null ? <>Sous-total connu : <b>{amount(totals.known_assets_eur)}</b>.</> : 'Valeur des biens et droits suivis.'}</p></article>
-    <article className="dashboard-metric" aria-label="Dettes et obligations"><span className="dashboard-metric-label">Dettes et obligations</span><strong data-value={totals.liabilities_eur ?? 'unknown'}>{amount(totals.liabilities_eur)}</strong><p>{totals.liabilities_eur === null ? <>Sous-total connu : <b>{amount(totals.known_liabilities_eur)}</b>.</> : 'Sommes restant dues dans cette vue.'}</p></article>
-    <article className="dashboard-metric dashboard-metric-main" aria-label="Patrimoine net"><span className="dashboard-metric-label">Patrimoine net</span><strong data-value={totals.net_eur ?? 'unknown'}>{amount(totals.net_eur)}</strong><p>{totals.net_eur === null ? <>Différence connue : <b>{amount(totals.known_net_eur)}</b>. Ce sous-total n’est pas un net complet.</> : 'Patrimoine brut moins dettes et obligations.'}</p></article>
+    <article className="dashboard-metric" aria-label="Patrimoine brut">
+      <span className="dashboard-metric-label">Patrimoine brut</span>
+      <strong data-value={totals.assets_eur ?? 'unknown'}>{amount(totals.assets_eur)}</strong>
+      <p>{totals.assets_eur !== null ? 'Valeur des biens et droits suivis.' : knownAssets ? <>Sous-total connu : <b>{amount(totals.known_assets_eur)}</b>.</> : 'Aucun montant connu.'}</p>
+    </article>
+    <article className="dashboard-metric" aria-label="Dettes et obligations">
+      <span className="dashboard-metric-label">Dettes et obligations</span>
+      <strong data-value={totals.liabilities_eur ?? 'unknown'}>{amount(totals.liabilities_eur)}</strong>
+      <p>{totals.liabilities_eur !== null ? 'Sommes restant dues dans cette vue.' : knownLiabilities ? <>Sous-total connu : <b>{amount(totals.known_liabilities_eur)}</b>.</> : 'Aucun montant connu.'}</p>
+    </article>
+    <article className="dashboard-metric dashboard-metric-main" aria-label="Patrimoine net">
+      <span className="dashboard-metric-label">Patrimoine net</span>
+      <strong data-value={totals.net_eur ?? 'unknown'}>{amount(totals.net_eur)}</strong>
+      <p>{totals.net_eur !== null ? 'Patrimoine brut moins dettes et obligations.' : knownAssets || knownLiabilities ? <>Différence connue : <b>{amount(totals.known_net_eur)}</b>. Ce sous-total n’est pas un net complet.</> : 'Aucune différence connue.'}</p>
+    </article>
   </div>;
 }
 

@@ -10,8 +10,8 @@
     "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
     "size_bytes": 35149
   },
-  "cargo_lock_sha256": "a214f24f2c956f5c74acb1e3b59980d3e917d00fbb1c8e8cd3943405f90f4faa",
-  "package_lock_sha256": "a2df55ebd2a8dd24dbeae0ef2b6e4e3ea0ba77b9c93a35e07e7ac30d14729205",
+  "cargo_lock_sha256": "0c24046fce705e8983e12420f9a821622c1d99328976d385689ed6895dbb7686",
+  "package_lock_sha256": "e89bb49f0ff105780f42ad868e5a80574a36a3c90c61eb4d50100b8bc5f0ba88",
   "appdir_scanned": true,
   "appdir_bundled_libraries": [
     {

@@ -87,6 +87,15 @@ const submitLabels: Record<GuidedKind, string> = {
   metals: 'Enregistrer le lot',
   company: 'Enregistrer la société',
 };
+const openingDate = { label: 'Date du solde de départ', hint: 'Cette date marque le début de votre suivi.' };
+const dateFields: Record<GuidedKind, { label: string; hint: string }> = {
+  family: { label: 'Date d’entrée dans le périmètre familial', hint: 'Jour à partir duquel la personne fait partie du bilan familial.' },
+  property: { label: 'Date de début du suivi du bien', hint: 'Cette date s’applique à l’état du bien, à l’estimation et aux droits renseignés.' },
+  bank: openingDate,
+  cash: openingDate,
+  metals: { label: 'Date de début du suivi du lot', hint: 'La quantité initiale du lot est enregistrée à cette date.' },
+  company: { label: 'Date de prise d’effet', hint: 'Les participations renseignées prennent effet à cette date.' },
+};
 
 function percentage(value: string): Fraction | null {
   const normalized = value.trim().replace(',', '.');
@@ -376,21 +385,20 @@ export default function GuidedEntry({ kind, registry, date, displayCurrency, dra
           {select('country', 'Pays de la société', countries, { required: true })}
           {text('activity', 'Activité (facultatif)', { placeholder: 'Ex. Location de bureaux', maxLength: 1000 })}
         </> : null}
+        <Field id={`${prefix}-date`} {...dateFields[kind]}>
+          <input id={`${prefix}-date`} type="date" aria-describedby={`${prefix}-date-help`} value={v.date}
+            onChange={event => { if (event.currentTarget.value) change('date', event.currentTarget.value); }} />
+        </Field>
       </div>
       {kind === 'company' && companyOwners()}
-      <details className="guided-options">
+      {kind === 'metals' && <details className="guided-options">
         <summary>Options avancées</summary>
         <div className="guided-fields">
-          <Field id={`${prefix}-date`} label="Date de début de suivi"
-            hint="Modifiez cette date si vous souhaitez que l’ajout prenne effet un autre jour.">
-            <input id={`${prefix}-date`} type="date" aria-describedby={`${prefix}-date-help`} value={v.date}
-              onChange={event => { if (event.currentTarget.value) change('date', event.currentTarget.value); }} />
-          </Field>
-          {kind === 'metals' && select('currency', 'Devise de suivi des coûts', currencies, {
+          {select('currency', 'Devise de suivi des coûts', currencies, {
             required: true, hint: 'Utilisée si vous ajoutez un prix d’achat plus tard. La saisie du lot ne crée aucun prix.',
           })}
         </div>
-      </details>
+      </details>}
     </fieldset>
     <div className="guided-actions"><button type="submit" className="button" disabled={disabled || pending || (!data.requestId && needsOwner && possibleOwners.length === 0)}>
       {pending ? 'Enregistrement…' : data.requestId ? 'Confirmer l’enregistrement' : submitLabels[kind]}

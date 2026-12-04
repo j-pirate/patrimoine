@@ -99,6 +99,14 @@ describe('Graphiques alimentés par les résultats exacts', () => {
       [null, null], [null, null], [-20, null], [0, 50], [100, 10],
     ]);
     expect(drawn.lines.slice(-2).every(line => line.connectNulls === false)).toBe(true);
+    fireEvent.click(screen.getByText('Consulter les valeurs exactes de l’historique'));
+    const table = screen.getByRole('table', { name: 'Historique des positions calculées en EUR' });
+    const rows = within(table).getAllByRole('row');
+    const subtotals = (index: number) => within(rows[index]).getAllByRole('cell').slice(1, 3).map(cell => cell.textContent);
+    expect(subtotals(1)).toEqual(['Non calculable', 'Non calculable']);
+    expect(subtotals(2)).toEqual(['Non calculable', 'Non calculable']);
+    expect(subtotals(3)).toEqual(['-20,00 EUR', 'Non calculable']);
+    expect(subtotals(4)).toEqual(['0,00 EUR', '50,00 EUR']);
   });
 
   it('conserve les chiffres au-delà de la précision JavaScript dans le tableau et les sources', () => {

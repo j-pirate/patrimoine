@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../services/api';
@@ -32,6 +32,20 @@ function open(kind: GuidedKind, source: RegistrySnapshot = emptyRegistry) {
 beforeEach(() => vi.resetAllMocks());
 
 describe('Saisie guidée', () => {
+  it.each<{ kind: GuidedKind; label: string }>([
+    { kind: 'family', label: 'Date d’entrée dans le périmètre familial' },
+    { kind: 'property', label: 'Date de début du suivi du bien' },
+    { kind: 'bank', label: 'Date du solde de départ' },
+    { kind: 'cash', label: 'Date du solde de départ' },
+    { kind: 'metals', label: 'Date de début du suivi du lot' },
+    { kind: 'company', label: 'Date de prise d’effet' },
+  ])('affiche la date héritée à l’ouverture du formulaire $kind', ({ kind, label }) => {
+    open(kind);
+    const field = screen.getByLabelText(label);
+    expect(field).toBeVisible();
+    expect(field).toHaveValue(date);
+  });
+
   it('enregistre directement un bien, sans ajouter de propriétaire ni de valeur supposée', async () => {
     const { user, onSaved } = open('property');
     vi.mocked(api.createGuidedProperty).mockResolvedValue({ id: 'property', name: 'Les Tilleuls' });
@@ -61,6 +75,8 @@ describe('Saisie guidée', () => {
     const ownerSelect = screen.getByRole('combobox', { name: 'Propriétaire unique (100 %)' });
     expect(screen.queryByRole('option', { name: 'Ancien titulaire' })).not.toBeInTheDocument();
     await user.selectOptions(ownerSelect, owner.id);
+    const openingDate = screen.getByLabelText('Date du solde de départ');
+    fireEvent.change(openingDate, { target: { value: '2025-01-15' } });
     const amount = screen.getByRole('textbox', { name: 'Solde de départ' });
     await user.type(amount, 'montant');
     await user.click(screen.getByRole('button', { name: 'Enregistrer le compte' }));
@@ -76,6 +92,7 @@ describe('Saisie guidée', () => {
 
     const requests = vi.mocked(api.createGuidedAccount).mock.calls.map(([input]) => input);
     expect(requests).toHaveLength(2);
+    expect(requests[0].date).toBe('2025-01-15');
     expect(requests[1]).toEqual({
       ...requests[0], request_id: expect.not.stringMatching(requests[0].request_id), opening_balance: '0',
     });

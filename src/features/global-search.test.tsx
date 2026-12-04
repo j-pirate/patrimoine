@@ -106,6 +106,15 @@ describe('Recherche globale au K sélectionné', () => {
     expect(onNavigate).toHaveBeenCalledWith('metals');
     expect(screen.queryByLabelText('Recherche globale dans le coffre')).not.toBeInTheDocument();
   });
+  it('conserve l’accès au module immobilier pour un mouvement de dépôt', async () => {
+    vi.mocked(api.listDocumentLibraryAt).mockResolvedValue({ ...library, targets: [{ id: 'mouvement-depot', kind: 'deposit_movement', label: 'Dépôt locatif', retired: false }] });
+    const { onNavigate } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Rechercher dans le coffre' }));
+    await screen.findByText('Saisir au moins deux caractères.');
+    fireEvent.change(screen.getByLabelText('Nom, description documentaire ou identifiant'), { target: { value: 'mouvement-depot' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le module Immobilier et loyers' }));
+    expect(onNavigate).toHaveBeenCalledExactlyOnceWith('property');
+  });
   it('ignore une ancienne réponse après changement de K et respecte explicitement K=0', async () => {
     let resolveOld!: (result: DocumentLibrarySnapshot) => void;
     vi.mocked(api.listDocumentLibraryAt).mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));

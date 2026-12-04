@@ -284,6 +284,33 @@ describe('Navigation de l’immobilier', () => {
     expect(tabButton('Biens et unités')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('ouvre au clavier l’onglet trouvé et place le focus sur le titre, même dans la rubrique active', async () => {
+    const records = [
+      ['lease', 'Baux et échéances'], ['lease_terms', 'Baux et échéances'], ['rent_due', 'Baux et échéances'],
+      ['rent_payment', 'Paiements et dépenses'], ['rent_allocation', 'Paiements et dépenses'], ['rental_expense', 'Paiements et dépenses'],
+      ['rental_unit', 'Biens et unités'], ['property', 'Biens et unités'], ['property_event', 'Biens et unités'],
+    ] as const;
+    const targets = records.map(([kind], index) => ({ id: `ref-${index}-locative`, label: kind, kind, retired: false }));
+    vi.mocked(api.listDocumentLibraryAt).mockResolvedValue({ ...emptyDocuments, targets });
+    vi.mocked(api.listTreasuryAt).mockResolvedValue({ knowledge_sequence: 0, accounts: [], transactions: [], reconciliations: [], cash_links: [], deposits: [] });
+    const user = await openPage('Famille');
+
+    for (const [index, [, tab]] of records.entries()) {
+      const toggle = screen.getByRole('button', { name: 'Rechercher dans le coffre' });
+      await waitFor(() => expect(toggle).toBeEnabled());
+      await user.click(toggle);
+      const query = screen.getByRole('searchbox', { name: 'Nom, description documentaire ou identifiant' });
+      await user.type(query, targets[index].id);
+      const result = await screen.findByRole('button', { name: `Ouvrir l’onglet ${tab}` });
+      await user.tab();
+      expect(result).toHaveFocus();
+      await user.keyboard('{Enter}');
+      expect(screen.getByRole('heading', { name: 'Immobilier et loyers', level: 1 })).toHaveFocus();
+      expect(tabButton(tab)).toHaveAttribute('aria-pressed', 'true');
+    }
+    expect(screen.getByRole('button', { name: 'Retour à Famille' })).toBeVisible();
+  });
+
   it('ouvre les onglets attendus depuis les deux aides immobilières', async () => {
     const user = await openPage('Immobilier et loyers');
     await waitFor(() => expect(tabButton('Paiements et dépenses')).toBeEnabled());

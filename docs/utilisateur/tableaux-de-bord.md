@@ -1,6 +1,6 @@
 # Tableaux de bord et rapports
 
-Guide mis à jour le **30 novembre 2026, Europe/Paris**. Les graphiques présentent les données enregistrées dans le coffre, sans jeu de démonstration ajouté à l’espace utilisateur. [Preuves de validation des calculs et des lectures historiques](../historique/validation-phase-9.md)
+Guide mis à jour le **4 décembre 2026, Europe/Paris**. Les graphiques présentent les données enregistrées dans le coffre, sans jeu de démonstration ajouté à l’espace utilisateur. [Preuves de validation des calculs et des lectures historiques](../historique/validation-phase-9.md)
 
 ## Choisir le contexte et calculer
 
@@ -17,6 +17,8 @@ Pour consulter une société, ouvrez **Filtres, période et export du rapport** 
 Les montants consolidés du tableau de bord sont exprimés en **EUR**. Les valeurs d’origine, devises, droits et références restent accessibles dans les détails. La préférence de devise de l’espace ne transforme pas la devise de consolidation.
 
 Un **patrimoine net complet** exige les déclarations de couverture des inventaires et les sources nécessaires. Si un montant affiche **Non calculable**, consultez les sous-totaux connus et les alertes. Une déclaration de couverture se renseigne après avoir recensé l’inventaire correspondant. [Déclarer la couverture du bilan](comptes-et-financements.md#couverture-du-bilan-et-montants-inconnus)
+
+Dans les cartes, **Aucun montant connu** indique qu’aucune position valorisée ne fournit de sous-total de ce côté. Un compte avec un solde nul ou un inventaire complet déclaré à zéro peut afficher **0,00 EUR**.
 
 Les positions recouvrent les actifs estimés, banques, espèces, métaux, participations, créances et passifs réellement pris en charge par les moteurs. Les garanties conditionnelles restent séparées des dettes certaines. Une observation indicative de trésorerie ou de dette dans une société ne remplace pas un compte ou un financement enregistré.
 
@@ -36,6 +38,8 @@ Les alertes de couverture du périmètre restent visibles après filtrage. Masqu
 
 **Rechercher dans le coffre**, dans l’entête, permet aussi de retrouver les objets métier et documents connus à K. Saisir au moins deux caractères dans **Nom, description documentaire ou identifiant** ; chaque résultat indique son identifiant et permet d’ouvrir son module. **Afficher les résultats suivants** donne accès aux résultats au-delà des premiers affichés. Cette recherche porte sur l’ensemble du coffre accessible à l’administrateur local, indépendamment du membre et des filtres du tableau de bord. Les libellés des personnes, sociétés et actifs suivent les descriptions disponibles à D ; les éléments retirés sont signalés. Elle ne recalcule aucun montant.
 
+Les résultats immobiliers indiquent l’onglet à ouvrir. Par exemple, un bail mène à **Baux et échéances** et un paiement à **Paiements et dépenses**. Au clavier, valider un résultat place le focus sur le titre de la rubrique.
+
 ## Répartitions et comparaison des membres
 
 La **Répartition par catégorie** se trouve sous les indicateurs et les alertes. Elle sépare les biens et les dettes et indique le montant connu à côté de chaque barre. Les deux groupes utilisent la même échelle. Un montant négatif s’étend à gauche du zéro. Ouvrez le tableau sous le graphique pour consulter toutes les catégories, leurs valeurs exactes et le nombre de positions non calculables.
@@ -52,7 +56,7 @@ Tous les points utilisent les connaissances K sélectionnées. Une correction ap
 
 Le graphique **Évolution patrimoniale** affiche le patrimoine net complet par défaut quand au moins deux dates permettent de le tracer. Sinon, il présente les **Sous-totaux connus** en distinguant les biens et les dettes. Utilisez les deux boutons du graphique pour passer d’une vue à l’autre.
 
-Une date sans montant utilisable laisse une lacune. Les zéros établis peuvent être tracés et les sous-totaux connus peuvent être partiels. Ouvrez le tableau sous le graphique pour retrouver tous les points avec leurs dates, leurs valeurs exactes, leur état et leurs sources.
+Une date sans montant utilisable laisse une lacune. Le tableau sous le graphique indique **Non calculable** pour ce montant. Les zéros établis peuvent être tracés et les sous-totaux connus peuvent être partiels. Le tableau donne les valeurs exactes affichées, l’état de couverture et les sources de chaque date.
 
 La variation entre les deux bornes est une différence de stocks. Elle peut inclure des changements de droits, de périmètre, de valeurs, de change et des mouvements réels. Elle n’est pas un rendement d’investissement ; un apport n’est pas présenté comme une plus-value par cette seule différence.
 

@@ -225,10 +225,12 @@ export default function App() {
     if (previous.page === 'property') setEstateTab(previous.estateTab);
     setPage(previous.page);
   }
-  const navigateSearch = (next: string) => {
-    if (next === 'cash-accounts') navigate('cash');
-    else if (next === 'cash') navigate('cash', 'exchange');
-    else if (sections.some(([id]) => id === next)) navigate(next as Page);
+  const navigateSearch = (next: string, propertyTab?: RealEstateTab) => {
+    const pageId = next === 'cash-accounts' ? 'cash' : next;
+    const target = sections.find(([id]) => id === pageId)?.[0];
+    if (!target) return;
+    if (target === page) headingRef.current?.focus();
+    navigate(target, next === 'cash' ? 'exchange' : 'cash', propertyTab);
   };
   function followTour(destination: TourDestination) {
     if (destination === 'exchange') {

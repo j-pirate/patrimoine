@@ -94,6 +94,19 @@ describe('Tableau de bord sourcé', () => {
     expect(net).not.toHaveTextContent('999');
   });
 
+  it('conserve le sous-total d’une position valorisée à zéro et distingue le côté inconnu', async () => {
+    vi.mocked(api.getDashboard).mockImplementation(async input => answer(input, {
+      totals: { ...totals, known_assets_eur: '0.00', known_net_eur: '0.00' },
+      positions: [{ ...position, amount_eur: '0.00', exact_eur: { num: '0', den: '1' } }],
+    }));
+    await open();
+    const gross = screen.getByRole('article', { name: 'Patrimoine brut' });
+    const debts = screen.getByRole('article', { name: 'Dettes et obligations' });
+    expect(gross).toHaveTextContent(/Sous-total connu\s*:\s*0,00 EUR/);
+    expect(debts).toHaveTextContent('Aucun montant connu.');
+    expect(debts).not.toHaveTextContent('0,00 EUR');
+  });
+
   it('écarte une ancienne réponse lors d’un changement de membre et conserve K=0', async () => {
     const old = deferred<DashboardReport>();
     vi.mocked(api.getDashboard).mockReturnValueOnce(old.promise).mockImplementation(async input => answer(input, { positions: [{ ...position, position: { ...position.position, label: 'Source du nouveau contexte' } }] }));
@@ -209,7 +222,11 @@ describe('Tableau de bord sourcé', () => {
     await screen.findByRole('region', { name: 'Résultats du tableau de bord' });
     expect(screen.getByRole('heading', { name: 'Construire une vue à partir de vos données' })).toBeVisible();
     expect(screen.getByText(/Les graphiques se remplissent à mesure de vos saisies/)).toBeVisible();
-    expect(screen.getByRole('article', { name: 'Patrimoine net' })).toHaveTextContent('Non calculable');
+    const net = screen.getByRole('article', { name: 'Patrimoine net' });
+    expect(net).toHaveTextContent('Non calculable');
+    expect(net).toHaveTextContent('Aucune différence connue.');
+    expect(screen.getAllByText('Aucun montant connu.')).toHaveLength(2);
+    expect(screen.queryByText('0,00 EUR')).not.toBeInTheDocument();
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Renseigner la famille' }));
     expect(p.onNavigate).toHaveBeenCalledExactlyOnceWith('family');

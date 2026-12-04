@@ -34,12 +34,12 @@ function Sources({ sourceIds }: { sourceIds: string[] }) {
   return sourceIds.length ? <details><summary>Sources de cette date</summary><p className="hash">{sourceIds.join(', ')}</p></details> : <span className="muted">Aucune source</span>;
 }
 
-function knownHistoryGeometry(complete: string | null, known: string, hasValuedPosition: boolean): number | null {
-  if (complete !== null) return geometry(complete);
+function knownHistoryAmount(complete: string | null, known: string, hasValuedPosition: boolean): string | null {
+  if (complete !== null) return complete;
   const subtotal = geometry(known);
   // The history supplies combined position counts. A partial zero cannot
   // distinguish a valued side from one with no amount available.
-  return hasValuedPosition && subtotal !== 0 ? subtotal : null;
+  return hasValuedPosition && subtotal !== null && subtotal !== 0 ? known : null;
 }
 
 export function DashboardHistoryChart({ points }: { points: DashboardPoint[] }) {
@@ -48,12 +48,16 @@ export function DashboardHistoryChart({ points }: { points: DashboardPoint[] }) 
   const data = points.map(point => {
     const { totals } = point;
     const hasValuedPosition = totals.position_count > totals.unknown_count;
+    const knownAssets = knownHistoryAmount(totals.assets_eur, totals.known_assets_eur, hasValuedPosition);
+    const knownLiabilities = knownHistoryAmount(totals.liabilities_eur, totals.known_liabilities_eur, hasValuedPosition);
     return {
       date: point.date,
       timestamp: timestamp(point.date),
       net: geometry(totals.net_eur),
-      assets: knownHistoryGeometry(totals.assets_eur, totals.known_assets_eur, hasValuedPosition),
-      liabilities: knownHistoryGeometry(totals.liabilities_eur, totals.known_liabilities_eur, hasValuedPosition),
+      assets: geometry(knownAssets),
+      liabilities: geometry(knownLiabilities),
+      knownAssets,
+      knownLiabilities,
       point,
     };
   });
@@ -83,8 +87,8 @@ export function DashboardHistoryChart({ points }: { points: DashboardPoint[] }) 
             return <div className="dashboard-chart-tooltip">
               <strong>{dateLabel(row.date)}</strong>
               {mode === 'net' ? <p>Patrimoine net <strong>{money(row.point.totals.net_eur)}</strong></p> : <>
-                <p>Biens connus <strong>{row.assets === null ? 'Non tracé' : money(row.point.totals.known_assets_eur)}</strong></p>
-                <p>Dettes connues <strong>{row.liabilities === null ? 'Non tracé' : money(row.point.totals.known_liabilities_eur)}</strong></p>
+                <p>Biens connus <strong>{money(row.knownAssets)}</strong></p>
+                <p>Dettes connues <strong>{money(row.knownLiabilities)}</strong></p>
               </>}
             </div>;
           }} />
@@ -98,7 +102,7 @@ export function DashboardHistoryChart({ points }: { points: DashboardPoint[] }) 
     </div> : <p className="dashboard-chart-empty" role="status">{emptyMessage}</p>}
     <details className="dashboard-chart-table"><summary>Consulter les valeurs exactes de l’historique</summary><div className="table-scroll" tabIndex={0}><table>
       <caption>Historique des positions calculées en EUR</caption><thead><tr><th>Date</th><th>Actifs connus</th><th>Passifs connus</th><th>Patrimoine net complet</th><th>Couverture et sources</th></tr></thead>
-      <tbody>{points.map(point => <tr key={point.date}><td>{dateLabel(point.date)}</td><td>{money(point.totals.known_assets_eur)}</td><td>{money(point.totals.known_liabilities_eur)}</td><td>{money(point.totals.net_eur)}</td><td>{point.status === 'complete' ? 'Complète' : 'Partielle'}{point.warnings.length > 0 && <span> · {point.warnings.length} alerte{point.warnings.length > 1 ? 's' : ''}</span>}<Sources sourceIds={point.source_ids} /></td></tr>)}</tbody>
+      <tbody>{data.map(({ point, knownAssets, knownLiabilities }) => <tr key={point.date}><td>{dateLabel(point.date)}</td><td>{money(knownAssets)}</td><td>{money(knownLiabilities)}</td><td>{money(point.totals.net_eur)}</td><td>{point.status === 'complete' ? 'Complète' : 'Partielle'}{point.warnings.length > 0 && <span> · {point.warnings.length} alerte{point.warnings.length > 1 ? 's' : ''}</span>}<Sources sourceIds={point.source_ids} /></td></tr>)}</tbody>
     </table></div></details>
     <p className="muted small">L’espacement des dates suit la durée écoulée. La courbe suit les montants, qui peuvent aussi varier avec des versements et des retraits.</p>
   </section>;
