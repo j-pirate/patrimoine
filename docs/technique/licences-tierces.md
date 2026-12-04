@@ -1,6 +1,6 @@
 # Licences et notices tierces
 
-Le code de Patrimoine est sous GPL version 3. Les termes applicables aux composants tiers figurent dans les notices de chaque paquet, embarquées par Tauri. Les archives historiques conservent les notices de leur construction. [Licence de Patrimoine](../../LICENSE) · [Notices Ubuntu de l’AppImage 0.3.0](../../distribution/0.3.0-popos22.04/notices-ubuntu22.04.zip) · [Notices Debian de référence du dépôt](../../resources/notices/NOTICE.txt)
+Le code de Patrimoine est sous GPL version 3. Les termes applicables aux composants tiers figurent dans les notices de chaque paquet, embarquées par Tauri. Les archives historiques conservent les notices de leur construction. [Licence de Patrimoine](../../LICENSE) · [Notices Ubuntu de l’AppImage 0.3.1](../../distribution/0.3.1-popos22.04/notices-ubuntu22.04.zip) · [Notices Debian de référence du dépôt](../../resources/notices/NOTICE.txt)
 
 ## Périmètre collecté
 

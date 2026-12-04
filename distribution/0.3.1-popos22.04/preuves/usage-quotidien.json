@@ -1,0 +1,116 @@
+{
+  "mode": "verification",
+  "coffre_vide": {
+    "cartes": [
+      "Patrimoine brut\nNon calculable\nAucun montant connu.\n",
+      "Dettes et obligations\nNon calculable\nAucun montant connu.\n",
+      "Patrimoine net\nNon calculable\nAucune différence connue.\n"
+    ],
+    "historique_initial": [
+      "01/01/2026",
+      "Non calculable",
+      "Non calculable",
+      "Non calculable"
+    ]
+  },
+  "couverture_confirmee": {
+    "cartes": [
+      "Patrimoine brut\n0,00 EUR\nValeur des biens et droits suivis.\n",
+      "Dettes et obligations\n0,00 EUR\nSommes restant dues dans cette vue.\n",
+      "Patrimoine net\n0,00 EUR\nPatrimoine brut moins dettes et obligations.\n"
+    ],
+    "historique": [
+      [
+        "31/05/2026",
+        "Non calculable",
+        "Non calculable",
+        "Non calculable"
+      ],
+      [
+        "30/06/2026",
+        "0,00 EUR",
+        "0,00 EUR",
+        "0,00 EUR"
+      ]
+    ],
+    "courbe_nette_visible": true
+  },
+  "date_saisie_compte": {
+    "zone": null,
+    "visible": true,
+    "libelle": "Date du solde de départ",
+    "valeur": "2025-01-15",
+    "valeur_modifiee": "2025-01-11",
+    "date_compte": "2025-01-11",
+    "date_ecriture_ouverture": "2025-01-11",
+    "montant_ouverture": "0"
+  },
+  "zero_valorise": {
+    "cartes": [
+      "Patrimoine brut\nNon calculable\nSous-total connu : 0,00 EUR.\n",
+      "Dettes et obligations\nNon calculable\nAucun montant connu.\n",
+      "Patrimoine net\nNon calculable\nDifférence connue : 0,00 EUR. Ce sous-total n’est pas un net complet.\n"
+    ],
+    "date": "2025-01-15"
+  },
+  "coffre_renseigne": {
+    "cartes": [
+      "Patrimoine brut\nNon calculable\nSous-total connu : 355 949,88 EUR.\n",
+      "Dettes et obligations\nNon calculable\nSous-total connu : 100 242,00 EUR.\n",
+      "Patrimoine net\nNon calculable\nDifférence connue : 255 707,88 EUR. Ce sous-total n’est pas un net complet.\n"
+    ],
+    "cartes_filtre_or": [
+      "Patrimoine brut\nNon calculable\nSous-total connu : 1 707,58 EUR.\n",
+      "Dettes et obligations\nNon calculable\nAucun montant connu.\n",
+      "Patrimoine net\nNon calculable\nDifférence connue : 1 707,58 EUR. Ce sous-total n’est pas un net complet.\n"
+    ]
+  },
+  "recherche_bail": {
+    "onglet": "Baux et échéances",
+    "action": "Ouvrir l’onglet Baux et échéances",
+    "focus": [
+      "H1",
+      "Immobilier et loyers"
+    ]
+  },
+  "recherche_paiement": {
+    "onglet": "Paiements et dépenses",
+    "action": "Ouvrir l’onglet Paiements et dépenses",
+    "focus": [
+      "H1",
+      "Immobilier et loyers"
+    ]
+  },
+  "recherche_echeance": {
+    "onglet": "Baux et échéances",
+    "action": "Ouvrir l’onglet Baux et échéances",
+    "focus": [
+      "H1",
+      "Immobilier et loyers"
+    ]
+  },
+  "recherche_depense": {
+    "onglet": "Paiements et dépenses",
+    "action": "Ouvrir l’onglet Paiements et dépenses",
+    "focus": [
+      "H1",
+      "Immobilier et loyers"
+    ]
+  },
+  "recherche_unite": {
+    "onglet": "Biens et unités",
+    "action": "Ouvrir l’onglet Biens et unités",
+    "focus": [
+      "H1",
+      "Immobilier et loyers"
+    ]
+  },
+  "coffre_renseigne_sequence": 120,
+  "recherche_contexte": {
+    "k": "120",
+    "coffre_inchange": true,
+    "onglet_menu": "Biens et unités"
+  },
+  "status": "passed",
+  "appimage_sha256": "9815b7d4e86a0b885ea7af8b10eb446f97b5af0e189fba9e39efabf68bd54dab"
+}

@@ -2,6 +2,7 @@
 
 ## Versions publiées après le plan initial
 
+- **0.3.1** affiche les dates de prise d’effet dans les formulaires guidés, améliore les destinations de recherche et clarifie les montants inconnus. [Audit](ameliorations-usage-quotidien.md) · [AppImage](../../distribution/0.3.1-popos22.04/README.md)
 - **0.3.0** rend les graphiques de répartition et d’évolution accessibles dès le tableau de bord et corrige le retour vers les onglets immobiliers. [Audit et qualification](repères-visuels-navigation.md) · [AppImage](../../distribution/0.3.0-popos22.04/README.md)
 - **0.2.1** précise l’aide dans l’application, met les guides en accord avec les parcours et distingue les preuves de chaque version. [Téléchargement et validation](../../distribution/0.2.1-popos22.04/README.md)
 - **0.2.0** simplifie la navigation et l’ajout des premières fiches. Elle ajoute l’assistant facultatif et le tour illustré hors ligne. La qualification de l’AppImage couvre notamment l’ouverture d’un coffre de 0.1.2. [Refonte et validation](ergonomie-0.2.0.md)

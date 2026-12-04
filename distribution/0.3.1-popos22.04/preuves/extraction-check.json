@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "target_os": "Ubuntu 22.04.5 LTS",
+  "appimage_sha256": "9815b7d4e86a0b885ea7af8b10eb446f97b5af0e189fba9e39efabf68bd54dab",
+  "files_verified": 734,
+  "components": 468,
+  "ubuntu_components": 113,
+  "notices_manifest_sha256": "4928acac81855fa18c0ed8608f7ae6aca52d2cd03ea527c58de5359fdbc43c60",
+  "application_sha256": "0e8f0de1b6fbcfa7f6b5a7d39e4bcdbffa533cc9d69a8f1631289c634a4c3522"
+}

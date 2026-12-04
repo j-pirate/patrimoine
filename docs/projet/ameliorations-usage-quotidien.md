@@ -26,3 +26,11 @@ Indiquer l’onglet dans l’action de recherche et l’ouvrir directement. Les 
 - Rejouer l’ajout d’un compte avec une date de consultation différente du jour. Vérifier la visibilité du champ, sa valeur initiale, la date transmise après modification et la présentation des autres types de saisie.
 - Chercher un bail, une échéance, un paiement, une dépense et une unité par identifiant. Activer les résultats au clavier, contrôler les onglets et le focus, puis vérifier un accès direct par le menu.
 - Mettre à jour les guides concernés et vérifier Patrimoine 0.3.1 dans une AppImage x86_64 construite sous Ubuntu 22.04. Rejouer l’ouverture d’un coffre de test 0.3.0 avec le schéma SQLite 6.
+
+## Résultats de la version 0.3.1
+
+- **Montants.** Le coffre vide affiche l’absence de montant connu dans les cartes. Le tableau d’évolution indique **Non calculable** pour les mêmes dates que les lacunes de la courbe. Après confirmation de la couverture, les zéros restent visibles. Un solde d’ouverture enregistré à zéro reste aussi un montant connu. Sur le coffre renseigné, le filtre Or restitue **1 707,58 EUR**.
+- **Saisie.** À la date de consultation du **15 janvier 2025**, le formulaire bancaire affichait le 15 janvier à l’ouverture. Après modification au **11 janvier 2025**, le compte et l’écriture d’ouverture vérifiés portent la date du 11. Les six types de formulaires sont couverts par les tests d’interface.
+- **Recherche.** Les cinq résultats essayés au clavier ont ouvert l’onglet attendu. Le titre a repris le focus à chaque activation, y compris depuis l’immobilier déjà ouvert. Le menu ouvre toujours **Biens et unités**, et la consultation s’est déroulée sans mutation du coffre fictif. [Mesures et parcours natifs](../../distribution/0.3.1-popos22.04/preuves/usage-quotidien.json)
+
+Le paquet final a été construit et testé hors ligne sous Ubuntu 22.04.5 avec glibc 2.35. Le passage de 0.3.0 à 0.3.1 et le retour à 0.3.0 ont conservé les données et les documents originaux du coffre de test. [Installation et récupération](../../distribution/0.3.1-popos22.04/README.md) · [Qualification](../../distribution/0.3.1-popos22.04/validation-popos22.04.json)
