@@ -8,6 +8,7 @@
 
 ## Historique des décisions et des corrections
 
+- [Améliorations de la saisie et de la consultation](ameliorations-usage-quotidien.md)
 - [Audit des repères visuels et de la navigation](repères-visuels-navigation.md)
 - [Refonte de l’ergonomie et validation de Patrimoine 0.2.0](ergonomie-0.2.0.md)
 - [Correctifs de Patrimoine 0.1.2](suivi-corrections.md) et [validation du paquet](validation-corrections-0.1.2.md)
