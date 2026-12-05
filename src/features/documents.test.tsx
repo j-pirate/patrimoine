@@ -40,6 +40,70 @@ beforeEach(() => {
 });
 
 describe('Bibliothèque documentaire et versions', () => {
+  it('isole la fiche archivée et retrouve les filtres et le brouillon en revenant à la bibliothèque', async () => {
+    const archived: DocumentRecord = { ...current, id: 'archive', original_name: 'Bail archivé.pdf', status: 'archived' };
+    vi.mocked(api.listDocumentLibraryAt).mockResolvedValue({ ...library, documents: [current, archived] });
+    const { user, rerender, p } = await open();
+    await user.click(screen.getByRole('button', { name: 'Modifier la description ou le statut' }));
+    await user.clear(screen.getByLabelText('Description du document'));
+    await user.type(screen.getByLabelText('Description du document'), 'Brouillon à reprendre');
+    await user.type(screen.getByRole('searchbox', { name: 'Rechercher dans les noms et descriptions' }), 'Contrat');
+
+    const onClearDocument = () => rerender(<DocumentsPage {...p} />);
+    rerender(<DocumentsPage {...p} selectedDocumentId={archived.id} onClearDocument={onClearDocument} />);
+    const card = screen.getByRole('region', { name: `Document ${archived.original_name}` });
+    expect(within(card).getByText('Archivé')).toBeVisible();
+    expect(screen.queryByRole('region', { name: `Document ${current.original_name}` })).not.toBeInTheDocument();
+    expect(api.openDocumentRevision).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText('Description du document')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Afficher la bibliothèque' }));
+    expect(screen.getByRole('searchbox', { name: 'Rechercher dans les noms et descriptions' })).toHaveValue('Contrat');
+    expect(documentCard()).toBeVisible();
+    expect(screen.queryByRole('region', { name: `Document ${archived.original_name}` })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Description du document')).toHaveValue('Brouillon à reprendre');
+  });
+
+  it('consulte la révision retirée à K, permet la copie et signale son absence à K=0', async () => {
+    const historical: DocumentRecord = { ...old, status: 'deleted' };
+    vi.mocked(api.listDocumentLibraryAt).mockImplementation(async k => k === 0 ? empty : {
+      ...library, knowledge_sequence: 4, documents: [historical], versions: [historical],
+    });
+    vi.mocked(api.chooseDocumentDestination).mockResolvedValue('/test/copie.pdf');
+    const p = props({ ...context, knowledgeSequence: 4 });
+    const user = userEvent.setup();
+    const onClearDocument = vi.fn();
+    const { rerender } = render(<DocumentsPage {...p} selectedDocumentId={historical.id} onClearDocument={onClearDocument} />);
+    const card = await screen.findByRole('region', { name: `Document ${historical.original_name}` });
+    expect(within(card).getByText('Retiré du classement')).toBeVisible();
+    expect(within(card).getByRole('button', { name: 'Rétablir le document' })).toBeDisabled();
+    await user.click(within(card).getByRole('button', { name: `Exporter une copie de ${historical.original_name}` }));
+    expect(api.exportDocumentRevision).toHaveBeenCalledExactlyOnceWith(historical.id, historical.revision_id, '/test/copie.pdf');
+
+    rerender(<DocumentsPage {...p} context={{ ...context, knowledgeSequence: 0 }} selectedDocumentId={historical.id} onClearDocument={onClearDocument} />);
+    expect(await screen.findByText('Ce document est absent de l’état du coffre consulté.')).toBeVisible();
+    expect(card).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Afficher la bibliothèque' }));
+    expect(onClearDocument).toHaveBeenCalledOnce();
+    expect(api.saveDocumentMetadata).not.toHaveBeenCalled();
+  });
+
+  it('retrouve la confirmation de retrait liée à une autre pièce au retour dans la bibliothèque', async () => {
+    const archived: DocumentRecord = { ...current, id: 'archive', original_name: 'Bail archivé.pdf', status: 'archived' };
+    vi.mocked(api.listDocumentLibraryAt).mockResolvedValue({ ...library, documents: [current, archived] });
+    const { user, rerender, p } = await open();
+    const link = screen.getByRole('row', { name: /Bail des Lilas/ });
+    await user.click(within(link).getByRole('button', { name: 'Retirer l’association' }));
+    await user.type(screen.getByLabelText('Motif du retrait de l’association'), 'Motif à reprendre');
+
+    const onClearDocument = () => rerender(<DocumentsPage {...p} />);
+    rerender(<DocumentsPage {...p} selectedDocumentId={archived.id} onClearDocument={onClearDocument} />);
+    expect(screen.queryByRole('region', { name: 'Retirer une association documentaire' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Afficher la bibliothèque' }));
+    expect(screen.getByLabelText('Motif du retrait de l’association')).toHaveValue('Motif à reprendre');
+    expect(api.removeDocumentLink).not.toHaveBeenCalled();
+  });
+
   it('importe les octets choisis avec leur description puis relit la bibliothèque', async () => {
     vi.mocked(api.listDocumentLibraryAt).mockResolvedValueOnce(empty).mockResolvedValue(library);
     vi.mocked(api.chooseDocumentImport).mockResolvedValue('/test/source.pdf');
@@ -286,11 +350,15 @@ describe('Bibliothèque documentaire et versions', () => {
     expect(api.listDocumentLibraryAt).toHaveBeenCalledTimes(1);
   });
 
-  it('garde K=0 en lecture seule tout en permettant l’export d’une version connue', async () => {
+  it('garde K=0 en lecture seule et permet l’export d’une version connue en consultation historique', async () => {
+    vi.mocked(api.listDocumentLibraryAt).mockResolvedValueOnce(empty);
     vi.mocked(api.chooseDocumentDestination).mockResolvedValue('/test/copie.pdf');
-    const { user } = await open({ ...context, knowledgeSequence: 0 });
+    const { user, rerender, p } = await open({ ...context, knowledgeSequence: 0 });
     expect(api.listDocumentLibraryAt).toHaveBeenCalledExactlyOnceWith(0);
     expect(screen.getByRole('button', { name: 'Importer un document' })).toBeDisabled();
+    expect(screen.getByText('Votre espace documentaire est vide')).toBeVisible();
+    rerender(<DocumentsPage {...p} context={{ ...context, knowledgeSequence: 42 }} />);
+    await screen.findByRole('heading', { name: current.original_name });
     expect(screen.getByRole('button', { name: 'Supprimer le document' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Associer un objet' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Exporter une copie de Contrat.pdf' }));
@@ -311,7 +379,7 @@ describe('Bibliothèque documentaire et versions', () => {
   it('ignore une ancienne réponse documentaire arrivée après le snapshot demandé ensuite', async () => {
     const { rerender, p } = await open();
     let resolveOld!: (value: DocumentLibrarySnapshot) => void;
-    vi.mocked(api.listDocumentLibraryAt).mockImplementation(k => k === 1 ? new Promise(resolve => { resolveOld = resolve; }) : Promise.resolve(empty));
+    vi.mocked(api.listDocumentLibraryAt).mockImplementation(k => k === 1 ? new Promise(resolve => { resolveOld = resolve; }) : Promise.resolve({ ...empty, knowledge_sequence: k ?? 0 }));
     rerender(<DocumentsPage {...p} context={{ ...context, knowledgeSequence: 1 }} />);
     await waitFor(() => expect(api.listDocumentLibraryAt).toHaveBeenCalledWith(1));
     rerender(<DocumentsPage {...p} context={{ ...context, knowledgeSequence: 2 }} />);

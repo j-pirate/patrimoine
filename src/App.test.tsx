@@ -161,6 +161,32 @@ describe('Paramètres locaux', () => {
 });
 
 describe('Documents', () => {
+  it('ouvre au clavier la fiche archivée et retrouve les filtres locaux au retour', async () => {
+    const archived = {
+      id: 'doc-archive', revision_id: 'doc-r2', original_name: 'Acte archivé.pdf', mime_type: 'application/pdf',
+      description: 'Pièce conservée', status: 'archived' as const, size_bytes: 1200, sha256: 'sha',
+      added_at: '2026-11-04T10:00:00Z', recorded_at: '2026-11-05T10:00:00Z',
+    };
+    vi.mocked(api.listDocumentLibraryAt).mockResolvedValue({ ...emptyDocuments, documents: [archived], versions: [archived] });
+    vi.mocked(api.listTreasuryAt).mockResolvedValue({ accounts: [], transactions: [], reconciliations: [], cash_links: [], deposits: [], knowledge_sequence: 0 });
+    const user = await openPage('Documents');
+    const localSearch = await screen.findByRole('searchbox', { name: 'Rechercher dans les noms et descriptions' });
+    await user.type(localSearch, 'Autre pièce');
+    expect(screen.queryByRole('region', { name: 'Document Acte archivé.pdf' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Rechercher dans le coffre' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Nom, description documentaire ou identifiant' }), archived.id);
+    const result = await screen.findByRole('button', { name: 'Afficher la fiche du document' });
+    result.focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('region', { name: 'Document Acte archivé.pdf' })).toBeVisible();
+    const heading = screen.getByRole('heading', { name: 'Documents', level: 1 });
+    expect(heading).toHaveFocus();
+    expect(api.openDocumentRevision).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Afficher la bibliothèque' }));
+    expect(heading).toHaveFocus();
+    expect(screen.getByRole('searchbox', { name: 'Rechercher dans les noms et descriptions' })).toHaveValue('Autre pièce');
+  });
+
   it('importe un original puis exporte une copie avec les chemins choisis', async () => {
     const document = { id: 'doc-1', original_name: 'Acte.pdf', mime_type: 'application/pdf', size_bytes: 1200, sha256: 'sha', added_at: '2026-11-04T10:00:00Z' };
     vi.mocked(api.chooseDocumentImport).mockResolvedValue('/test/source.pdf');

@@ -32,8 +32,9 @@ function pageFor(kind: string): string {
 }
 function normalized(value: string): string { return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr-FR'); }
 
-export default function GlobalSearch({ registry, context, disabled, onNavigate }: {
-  registry: RegistrySnapshot; context: ViewContext; disabled: boolean; onNavigate: (page: string, propertyTab?: RealEstateTab) => void;
+export default function GlobalSearch({ registry, context, disabled, onNavigate, onOpenDocument }: {
+  registry: RegistrySnapshot; context: ViewContext; disabled: boolean;
+  onNavigate: (page: string, propertyTab?: RealEstateTab) => void; onOpenDocument: (id: string) => void;
 }) {
   const [opened, setOpened] = useState(false);
   const [query, setQuery] = useState('');
@@ -90,7 +91,8 @@ export default function GlobalSearch({ registry, context, disabled, onNavigate }
   const results = query.trim().length < 2 ? [] : entries.filter(entry => words.every(word => normalized(entry.text).includes(word)));
   function close(restoreFocus = true) { setOpened(false); setQuery(''); setLimit(30); if (restoreFocus) requestAnimationFrame(() => toggle.current?.focus()); }
   function openResult(entry: SearchEntry) {
-    if (entry.propertyTab) onNavigate(entry.page, entry.propertyTab);
+    if (entry.page === 'documents') onOpenDocument(entry.id);
+    else if (entry.propertyTab) onNavigate(entry.page, entry.propertyTab);
     else onNavigate(entry.page);
     close(false);
   }
@@ -108,7 +110,7 @@ export default function GlobalSearch({ registry, context, disabled, onNavigate }
         <ul className="global-search-results">{results.slice(0, limit).map(entry => <li key={`${entry.kind}-${entry.id}`}>
           <div><strong>{entry.label}</strong><span>{entry.kind}{entry.retired ? ' · retiré' : ''}</span><code>{entry.id}</code></div>
           <button type="button" className="button secondary small-button" disabled={disabled} onClick={() => openResult(entry)}>
-            {entry.propertyTab ? `Ouvrir l’onglet ${propertyTabNames[entry.propertyTab]}` : `Ouvrir le module ${moduleNames[entry.page]}`}
+            {entry.page === 'documents' ? 'Afficher la fiche du document' : entry.propertyTab ? `Ouvrir l’onglet ${propertyTabNames[entry.propertyTab]}` : `Ouvrir le module ${moduleNames[entry.page]}`}
           </button>
         </li>)}</ul>
         {results.length > limit && <button type="button" className="button secondary" onClick={() => setLimit(current => current + 30)}>Afficher les résultats suivants</button>}

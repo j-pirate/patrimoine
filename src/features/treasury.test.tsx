@@ -129,6 +129,22 @@ describe('Trésorerie locale', () => {
     expect(api.postRentPayment).not.toHaveBeenCalled();
   });
 
+  it('ouvre le formulaire de financement depuis l’onglet initial des saisies liées', async () => {
+    const user = userEvent.setup();
+    render(<TreasuryPage mode="bank" initialTab="postings" registry={registry}
+      context={{ personId: null, date: '2026-03-31', knowledgeSequence: null }}
+      onChanged={vi.fn().mockResolvedValue(undefined)} onBusyChange={vi.fn()} onNavigateRegistry={vi.fn()} />);
+    const financing = await screen.findByRole('button', { name: 'Enregistrer un financement en trésorerie' });
+    expect(screen.getByRole('button', { name: 'Loyers et dépôts' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(financing);
+    expect(screen.getByRole('heading', { name: 'Financement et trésorerie' })).toBeVisible();
+    const treatment = within(screen.getByRole('combobox', { name: 'Traitement du journal' }));
+    expect(treatment.getAllByRole('option').map(option => option.textContent)).toEqual([
+      'Créer une opération avec la source', 'Rapprocher une ligne déjà enregistrée', 'Corriger la ligne liée avec la source',
+    ]);
+    expect(api.postDebtMovement).not.toHaveBeenCalled();
+  });
+
   it('bloque les écritures à K=0 mais permet de consulter un solde historique', async () => {
     const { user } = await open(0);
     await user.click(screen.getByText('Options avancées'));

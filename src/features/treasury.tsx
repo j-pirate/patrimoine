@@ -25,11 +25,12 @@ export const treasuryLineId = () => globalThis.crypto.randomUUID();
 const blankLine = (account_id = '', role = 'principal'): TreasuryEntry => ({ line_id: treasuryLineId(), account_id, amount: '', role });
 const signed = (amount: string, negative: boolean) => `${negative ? '-' : ''}${amount.trim().replace(/^-/, '')}`;
 
-export default function TreasuryPage({ mode, registry, context, onChanged, onBusyChange, onNavigateRegistry }: {
+export default function TreasuryPage({ mode, registry, context, onChanged, onBusyChange, onNavigateRegistry, initialTab = 'accounts' }: {
   mode: 'bank' | 'cash'; registry: RegistrySnapshot; context: ViewContext;
   onChanged: () => Promise<void>; onBusyChange: (busy: boolean) => void; onNavigateRegistry: () => void;
+  initialTab?: Tab;
 }) {
-  const [tab, setTab] = useState<Tab>('accounts');
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [snapshot, setSnapshot] = useState<TreasurySnapshot | null>(null);
   const [rentals, setRentals] = useState<RentalSnapshot | null>(null);
   const [properties, setProperties] = useState<PropertySnapshot | null>(null);

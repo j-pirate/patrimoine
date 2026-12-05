@@ -19,8 +19,9 @@ const registry = { ...emptyRegistry, knowledge_sequence: 8 };
 const context = { personId: 'alice', date: '2026-11-12', knowledgeSequence: null };
 function setup() {
   const onNavigate = vi.fn();
-  const view = render(<GlobalSearch registry={registry} context={context} disabled={false} onNavigate={onNavigate} />);
-  return { ...view, onNavigate };
+  const onOpenDocument = vi.fn();
+  const view = render(<GlobalSearch registry={registry} context={context} disabled={false} onNavigate={onNavigate} onOpenDocument={onOpenDocument} />);
+  return { ...view, onNavigate, onOpenDocument };
 }
 beforeEach(() => {
   vi.resetAllMocks(); vi.mocked(api.listDocumentLibraryAt).mockResolvedValue(library);
@@ -67,12 +68,12 @@ describe('Recherche globale au K sélectionné', () => {
   });
 
   it('REG-05 conserve le focus de la destination après ouverture d’un résultat', async () => {
-    render(<><h1 tabIndex={-1}>Destination</h1><GlobalSearch registry={registry} context={context} disabled={false} onNavigate={() => requestAnimationFrame(() => screen.getByRole('heading', { name: 'Destination' }).focus())} /></>);
+    render(<><h1 tabIndex={-1}>Destination</h1><GlobalSearch registry={registry} context={context} disabled={false} onNavigate={vi.fn()} onOpenDocument={() => requestAnimationFrame(() => screen.getByRole('heading', { name: 'Destination' }).focus())} /></>);
     const toggle = screen.getByRole('button', { name: 'Rechercher dans le coffre' });
     fireEvent.click(toggle);
     await screen.findByText('Saisir au moins deux caractères.');
     fireEvent.change(screen.getByLabelText('Nom, description documentaire ou identifiant'), { target: { value: 'contrat' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le module Documents' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Afficher la fiche du document' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Destination' })).toHaveFocus());
     expect(toggle).not.toHaveFocus();
   });
@@ -96,6 +97,18 @@ describe('Recherche globale au K sélectionné', () => {
     expect(screen.getByText(/elle ne se limite pas au membre choisi/)).toBeVisible();
     expect(api.listDocumentLibraryAt).toHaveBeenCalledExactlyOnceWith(8);
   });
+  it.each([['archived', 'Document archivé'], ['deleted', 'Document · retiré']] as const)(
+    'transmet l’identifiant d’un document %s à la consultation de sa fiche', async (status, label) => {
+      vi.mocked(api.listDocumentLibraryAt).mockResolvedValue({ ...library, documents: [{ ...library.documents[0], status }] });
+      const { onNavigate, onOpenDocument } = setup();
+      fireEvent.click(screen.getByRole('button', { name: 'Rechercher dans le coffre' }));
+      await screen.findByText('Saisir au moins deux caractères.');
+      fireEvent.change(screen.getByLabelText('Nom, description documentaire ou identifiant'), { target: { value: 'doc-1' } });
+      expect(screen.getByText(label)).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Afficher la fiche du document' }));
+      expect(onOpenDocument).toHaveBeenCalledExactlyOnceWith('doc-1');
+      expect(onNavigate).not.toHaveBeenCalled();
+    });
   it('marque les objets retirés et ouvre leur module réel', async () => {
     const { onNavigate } = setup();
     fireEvent.click(screen.getByRole('button', { name: 'Rechercher dans le coffre' }));
@@ -119,10 +132,10 @@ describe('Recherche globale au K sélectionné', () => {
     let resolveOld!: (result: DocumentLibrarySnapshot) => void;
     vi.mocked(api.listDocumentLibraryAt).mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));
     vi.mocked(api.listDocumentLibraryAt).mockResolvedValueOnce({ ...library, knowledge_sequence: 0, documents: [], targets: [] });
-    const { rerender, onNavigate } = setup();
+    const { rerender, onNavigate, onOpenDocument } = setup();
     fireEvent.click(screen.getByRole('button', { name: 'Rechercher dans le coffre' }));
     await waitFor(() => expect(api.listDocumentLibraryAt).toHaveBeenCalledWith(8));
-    rerender(<GlobalSearch registry={registry} context={{ ...context, knowledgeSequence: 0 }} disabled={false} onNavigate={onNavigate} />);
+    rerender(<GlobalSearch registry={registry} context={{ ...context, knowledgeSequence: 0 }} disabled={false} onNavigate={onNavigate} onOpenDocument={onOpenDocument} />);
     await waitFor(() => expect(api.listDocumentLibraryAt).toHaveBeenCalledWith(0));
     fireEvent.change(screen.getByLabelText('Nom, description documentaire ou identifiant'), { target: { value: 'contrat' } });
     await act(async () => { resolveOld(library); });
@@ -141,7 +154,7 @@ describe('Recherche globale au K sélectionné', () => {
   it('affiche le profil daté au lieu du seul libellé courant', async () => {
     const person = { id: 'alice', revision_id: 'current', kind: 'person' as const, display_name: 'Alice actuelle', first_name: 'Alice', last_name: null, birth_date: null, residence_country: 'FR', preferred_currency: 'EUR', activity: '', notes: '', archived: false };
     vi.mocked(api.listDocumentLibraryAt).mockResolvedValue({ ...library, targets: [{ id: 'alice', kind: 'entity', label: 'Alice actuelle', retired: false }] });
-    render(<GlobalSearch registry={{ ...registry, entities: [person], profile_revisions: [{ ...person, revision_id: 'old', display_name: 'Alice historique' }], profile_periods: [{ id: 'profile', revision_id: 'period', target_kind: 'entity', target_id: 'alice', profile_revision_id: 'old', valid_from: '2020-01-01', valid_to: null }] }} context={context} disabled={false} onNavigate={vi.fn()} />);
+    render(<GlobalSearch registry={{ ...registry, entities: [person], profile_revisions: [{ ...person, revision_id: 'old', display_name: 'Alice historique' }], profile_periods: [{ id: 'profile', revision_id: 'period', target_kind: 'entity', target_id: 'alice', profile_revision_id: 'old', valid_from: '2020-01-01', valid_to: null }] }} context={context} disabled={false} onNavigate={vi.fn()} onOpenDocument={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Rechercher dans le coffre' }));
     await screen.findByText('Saisir au moins deux caractères.');
     fireEvent.change(screen.getByLabelText('Nom, description documentaire ou identifiant'), { target: { value: 'historique' } });

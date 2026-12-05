@@ -20,9 +20,9 @@ const guarantee: DebtGuarantee = { id: 'guarantee', revision_id: 'guarantee-r1',
 const snapshot: DebtSnapshot = { contracts: [contract], terms: [terms], movements: [movement], receivable_adjustments: [], schedules: [], payment_allocations: [], asset_links: [], guarantees: [guarantee], coverages: [], knowledge_sequence: 18 };
 const report: DebtReport = { debt_id: 'loan', date: '2026-03-31', knowledge_sequence: 18, status: 'partial', contract, terms, balance: { debt_id: 'loan', date: '2026-03-31', currency: 'EUR', principal_original: null, exact_principal: null, interest_paid_original: '200.00', exact_interest_paid: { num: '200', den: '1' }, fees_paid_original: '10.00', exact_fees_paid: { num: '10', den: '1' }, opening_known: false, source_ids: ['repayment-r1'], warnings: [] }, principal_eur: null, exact_principal_eur: null, conversion: null, parties: [], schedules: [], asset_links: [], guarantees: [guarantee], coverages: [], source_ids: ['loan-r1', 'terms-r1', 'repayment-r1'], warnings: [{ code: 'missing_opening', object_id: 'loan', message: 'L’ouverture du principal n’est pas confirmée.' }] };
 
-async function open(knowledgeSequence: number | null = null) {
+async function open(knowledgeSequence: number | null = null, onNavigateTreasury?: () => void) {
   const onChanged = vi.fn().mockResolvedValue(undefined);
-  const props = { registry, context: { personId: null as string | null, date: '2026-03-31', knowledgeSequence }, onChanged, onBusyChange: vi.fn() };
+  const props = { registry, context: { personId: null as string | null, date: '2026-03-31', knowledgeSequence }, onChanged, onBusyChange: vi.fn(), onNavigateTreasury };
   const view = render(<DebtsPage {...props} />);
   await screen.findByRole('button', { name: 'Créer un contrat de financement' });
   return { ...view, user: userEvent.setup(), props, onChanged };
@@ -88,6 +88,17 @@ describe('Contrats, remboursements et engagements', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer le financement' }));
     await waitFor(() => expect(api.saveDebtMovement).toHaveBeenCalledOnce());
     expect(api.saveDebtMovement).toHaveBeenCalledExactlyOnceWith({ id: null, expected_revision_id: null, reason: 'Remboursement réel', debt_id: 'loan', kind: 'principal_repayment', effective_on: '2026-03-31', principal_change: '-1000,00000001', interest_paid: '200', fees_paid: '10', unlinked_reason: 'Pièce à rapprocher', notes: '' });
+  });
+
+  it('donne accès à la saisie liée depuis les mouvements et échéances', async () => {
+    const onNavigateTreasury = vi.fn();
+    const { user, onChanged } = await open(null, onNavigateTreasury);
+    const action = { name: 'Enregistrer ou rapprocher un financement' };
+    expect(screen.queryByRole('button', action)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mouvements et échéances' }));
+    await user.click(screen.getByRole('button', action));
+    expect(onNavigateTreasury).toHaveBeenCalledOnce();
+    expect(onChanged).not.toHaveBeenCalled();
   });
 
   it('conserve le montant et la révision attendue lorsqu’un mouvement lié refuse une correction isolée', async () => {

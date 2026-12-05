@@ -19,6 +19,8 @@ Ouvrez **Outils et réglages → Documents**. Vous pouvez ouvrir **Ajouter une d
 
 La bibliothèque présente les documents connus à K. Utilisez la recherche dans le nom, la description ou le type du fichier. Ouvrez **Filtres d’association et de statut** pour retrouver une pièce archivée ou liée à un objet. La bibliothèque reste accessible dans son ensemble quel que soit le membre sélectionné. Les filtres d’association ne retiennent que les liens applicables à D.
 
+Dans **Rechercher dans le coffre**, choisissez **Afficher la fiche du document** pour retrouver directement la pièce connue à K, y compris si elle est archivée ou retirée. **Afficher la bibliothèque** retrouve les filtres locaux.
+
 Chaque fiche expose le nom original, le type, la taille, la description, le statut, la date d’ajout, les identifiants et le SHA-256. Deux documents logiques peuvent partager les mêmes octets ; le contenu physique est dédupliqué sans fusionner leurs descriptions ni leurs associations.
 
 **Exporter une copie** produit les octets de la version affichée. **Ouvrir le document** prépare une copie privée vérifiée et demande son ouverture au lecteur associé du système Linux. Si le lecteur associé échoue, l’application affiche un message et l’export manuel reste disponible. Les copies privées de consultation sont nettoyées après sept jours, à l’ouverture du coffre ou lors d’une nouvelle consultation. Les autres types de fichiers restent conservables et exportables ; l’application ne transforme pas un original en un autre format.

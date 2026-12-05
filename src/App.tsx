@@ -46,7 +46,9 @@ const sections = [
 ] as const;
 type Page = (typeof sections)[number][0];
 type CashSection = 'exchange' | 'cash';
-type NavigationEntry = { page: Page; cashSection: CashSection; estateTab: RealEstateTab };
+type BankStartTab = 'accounts' | 'postings';
+type NavigationOptions = { cashSection?: CashSection; propertyTab?: RealEstateTab; bankStartTab?: BankStartTab; documentId?: string };
+type NavigationEntry = { page: Page; cashSection: CashSection; estateTab: RealEstateTab; bankStartTab: BankStartTab; documentId: string | null };
 type BusyListener = (busy: boolean) => void;
 
 const navigationGroups: { label?: string; pages: Page[] }[] = [
@@ -130,6 +132,8 @@ export default function App() {
   const [page, setPage] = useState<Page>('overview');
   const [navigationTrail, setNavigationTrail] = useState<NavigationEntry[]>([]);
   const [cashSection, setCashSection] = useState<CashSection>('cash');
+  const [bankStartTab, setBankStartTab] = useState<BankStartTab>('accounts');
+  const [documentId, setDocumentId] = useState<string | null>(null);
   const [status, setStatus] = useState<VaultStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [startupError, setStartupError] = useState('');
@@ -208,13 +212,16 @@ export default function App() {
     await refreshAll();
   }, [refreshAll]);
   useEffect(() => { void refresh(); void refreshRegistry().catch(() => undefined); void refreshHistory(); }, [refresh, refreshRegistry, refreshHistory]);
-  const navigate = (next: Page, section: CashSection = 'cash', propertyTab?: RealEstateTab) => {
+  const navigate = (next: Page, options: NavigationOptions = {}) => {
+    const { cashSection: section = 'cash', propertyTab } = options;
     if (next === 'cash') setCashSection(section);
+    if (next === 'bank' && next !== page) setBankStartTab(options.bankStartTab ?? 'accounts');
+    if (next === 'documents') setDocumentId(options.documentId ?? null);
     if (next === 'property' && (page !== 'property' || propertyTab !== undefined)) {
       setEstateTab(propertyTab ?? 'properties');
       if (page === 'property') setEstateRevision(revision => revision + 1);
     }
-    if (next !== page) setNavigationTrail(trail => [...trail, { page, cashSection, estateTab }]);
+    if (next !== page) setNavigationTrail(trail => [...trail, { page, cashSection, estateTab, bankStartTab, documentId }]);
     setPage(next);
   };
   const previous = navigationTrail.at(-1);
@@ -223,6 +230,8 @@ export default function App() {
     setNavigationTrail(trail => trail.slice(0, -1));
     setCashSection(previous.cashSection);
     if (previous.page === 'property') setEstateTab(previous.estateTab);
+    if (previous.page === 'bank') setBankStartTab(previous.bankStartTab);
+    if (previous.page === 'documents') setDocumentId(previous.documentId);
     setPage(previous.page);
   }
   const navigateSearch = (next: string, propertyTab?: RealEstateTab) => {
@@ -230,15 +239,23 @@ export default function App() {
     const target = sections.find(([id]) => id === pageId)?.[0];
     if (!target) return;
     if (target === page) headingRef.current?.focus();
-    navigate(target, next === 'cash' ? 'exchange' : 'cash', propertyTab);
+    navigate(target, { cashSection: next === 'cash' ? 'exchange' : 'cash', propertyTab });
   };
+  function openSearchDocument(id: string) {
+    if (page === 'documents') headingRef.current?.focus();
+    navigate('documents', { documentId: id });
+  }
+  function clearSearchDocument() {
+    headingRef.current?.focus();
+    setDocumentId(null);
+  }
   function followTour(destination: TourDestination) {
     if (destination === 'exchange') {
-      navigate('cash', 'exchange');
+      navigate('cash', { cashSection: 'exchange' });
       return;
     }
     if (destination === 'property' || destination === 'rentals') {
-      navigate('property', 'cash', destination === 'rentals' ? 'leases' : 'properties');
+      navigate('property', { propertyTab: destination === 'rentals' ? 'leases' : 'properties' });
       return;
     }
     navigate(destination);
@@ -249,6 +266,7 @@ export default function App() {
   const moduleProps = readableRegistry ? { registry: readableRegistry, context, onChanged: afterMutation, onBusyChange: setOperationPending } : null;
   const openAssets = () => navigate('assets');
   const openBank = () => navigate('bank');
+  const openBankPostings = () => navigate('bank', { bankStartTab: 'postings' });
   const configure = () => setOnboardingRequest(request => request + 1);
   const canConfigure = !!status && !!readableRegistry && !status.recovery_required && !busy && !registryLoading && context.knowledgeSequence == null;
   const helpStep = pageHelp[page];
@@ -265,7 +283,7 @@ export default function App() {
       <div className="main-shell">
         <header className="topbar">
           {previous && <button type="button" className="text-button" disabled={busy} onClick={goBack}><span aria-hidden="true">← </span>Retour à {sectionTitle(previous.page)}</button>}
-          {registry && !registryLoading && !knowledgeLoading && <GlobalSearch registry={registry} context={context} disabled={busy} onNavigate={navigateSearch} />}
+          {registry && !registryLoading && !knowledgeLoading && <GlobalSearch registry={registry} context={context} disabled={busy} onNavigate={navigateSearch} onOpenDocument={openSearchDocument} />}
         </header>
         <main id="content" className={page === 'overview' ? 'dashboard-page' : undefined} tabIndex={-1} aria-busy={busy || loading}>
           <div className="page-heading">
@@ -302,7 +320,7 @@ export default function App() {
                 <button type="button" className="button secondary" disabled={!canConfigure} onClick={configure}>Reprendre la configuration</button>
               </section>}
             </>}
-            {page === 'documents' && <Suspense fallback={<p role="status">Ouverture du gestionnaire documentaire…</p>}><DocumentsPage context={context} onChanged={afterMutation} onBusyChange={setOperationPending} /></Suspense>}
+            {page === 'documents' && <Suspense fallback={<p role="status">Ouverture du gestionnaire documentaire…</p>}><DocumentsPage context={context} selectedDocumentId={documentId} onClearDocument={clearSearchDocument} onChanged={afterMutation} onBusyChange={setOperationPending} /></Suspense>}
             {page === 'backup' && <Suspense fallback={<p role="status">Ouverture de la portabilité du coffre…</p>}><PortabilityPage currentSchema={status.schema_version} onRestored={afterRestore} onBusyChange={setOperationPending} /></Suspense>}
             {page === 'history' && <HistoryPage history={history} historyError={historyError} context={context} onChooseSequence={chooseSequence} onReload={refreshHistory} onBusyChange={setOperationPending} />}
             {registryPage && <>
@@ -310,8 +328,8 @@ export default function App() {
               {registryError && <Notice kind="error"><strong>Le registre est inaccessible.</strong><p>{registryError}</p><button type="button" className="button secondary" disabled={operationPending || registryLoading} onClick={() => { void refreshRegistry().catch(() => undefined); }}>Recharger le registre</button></Notice>}
               {moduleProps && <>
                 {page === 'cash' && <CashWorkspace {...moduleProps} section={cashSection} onSectionChange={setCashSection} entryPending={entryPending} onNavigateRegistry={openAssets} />}
-                {page === 'bank' && <TreasuryPage {...moduleProps} mode="bank" onNavigateRegistry={openAssets} />}
-                {page === 'debt' && <DebtsPage {...moduleProps} onNavigateTreasury={openBank} />}
+                {page === 'bank' && <TreasuryPage {...moduleProps} mode="bank" initialTab={bankStartTab} onNavigateRegistry={openAssets} />}
+                {page === 'debt' && <DebtsPage {...moduleProps} onNavigateTreasury={openBankPostings} />}
                 {page === 'property' && <RealEstatePage {...moduleProps} key={estateRevision} tab={estateTab} onTabChange={setEstateTab} onHelpRentals={() => setTourStep('rentals')} onNavigateFamily={() => navigate('family')} onNavigateRegistry={openAssets} />}
                 {page === 'metals' && <Suspense fallback={<p role="status">Ouverture du module métaux…</p>}><MetalsPage {...moduleProps} onNavigateRegistry={openAssets} /></Suspense>}
                 {page === 'companies' && <CompaniesWorkspace {...moduleProps} onNavigateTreasury={openBank} />}
