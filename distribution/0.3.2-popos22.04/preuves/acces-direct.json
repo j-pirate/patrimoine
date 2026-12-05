@@ -1,0 +1,64 @@
+{
+  "document_archive": {
+    "action": "Afficher la fiche du document",
+    "statut": "Archivé",
+    "document_trouve": true,
+    "fiches": 1,
+    "revision_exacte": true,
+    "focus": "H1"
+  },
+  "document_retire_meme_rubrique": {
+    "action": "Afficher la fiche du document",
+    "statut": "Retiré du classement",
+    "document_trouve": true,
+    "fiches": 1,
+    "revision_exacte": true,
+    "focus": "H1"
+  },
+  "retour_bibliotheque_active": [
+    "active",
+    "Une recherche locale à conserver"
+  ],
+  "document_historiquement_actif": {
+    "action": "Afficher la fiche du document",
+    "statut": "Actif",
+    "document_trouve": true,
+    "fiches": 1,
+    "revision_exacte": true,
+    "focus": "H1"
+  },
+  "lecture_seule": true,
+  "absence_historique_signalee": true,
+  "raccourci_financement": {
+    "onglet": "Loyers et dépôts",
+    "action_visible": true
+  },
+  "onglet_entree_directe_banque": "Comptes",
+  "coffre_inchange": true,
+  "status": "passed",
+  "appimage_sha256": "b3bf22c247658a0d963c64c653668b2ac21a93939273c516aa950bd88758739a",
+  "mesures_de_reference": {
+    "version": "0.3.1",
+    "appimage_sha256": "9815b7d4e86a0b885ea7af8b10eb446f97b5af0e189fba9e39efabf68bd54dab",
+    "observations": {
+      "document_archive": {
+        "action": "Ouvrir le module Documents",
+        "fiches": 0,
+        "document_trouve": false,
+        "focus": "H1"
+      },
+      "document_retire_meme_rubrique": {
+        "action": "Ouvrir le module Documents",
+        "fiches": 0,
+        "document_trouve": false,
+        "focus": "H1"
+      },
+      "raccourci_financement": {
+        "onglet": "Comptes",
+        "action_visible": false
+      },
+      "coffre_inchange": true,
+      "status": "passed"
+    }
+  }
+}

@@ -21,3 +21,10 @@ Renommer le raccourci **Enregistrer ou rapprocher un financement** et ouvrir dir
 - Ouvrir les résultats de pièces actives, archivées et retirées, y compris depuis la rubrique Documents. Vérifier la fiche exacte, la reprise des filtres, le focus clavier, la lecture historique et le cas d’une pièce absente à l’état choisi.
 - Activer le raccourci du financement au clavier et vérifier la commande proposée, l’entrée directe par le menu et l’absence de mutation pendant la navigation.
 - Mettre les deux guides en accord avec l’interface. Construire Patrimoine 0.3.2 en AppImage x86_64 sous Ubuntu 22.04. Vérifier la reprise d’un coffre de test 0.3.1, au schéma SQLite 6.
+
+## Résultats de la version 0.3.2
+
+- **Recherche documentaire.** Les essais hors ligne ont ouvert une pièce archivée et une pièce retirée par identifiant, puis une pièce active dans l’état historique à K=120. Chaque résultat a affiché sa fiche et rendu le focus au titre. La bibliothèque a retrouvé son filtre de statut et son texte de recherche. À K=0, l’interface a indiqué l’absence de la pièce et proposé de revenir à la bibliothèque.
+- **Financements.** L’activation du raccourci a ouvert l’onglet **Loyers et dépôts** et rendu visible **Enregistrer un financement en trésorerie**. Une entrée par le menu **Comptes bancaires** a retrouvé **Comptes**. Ces parcours ont conservé la génération et le nombre de modifications du coffre fictif. [Mesures avant et après](../../distribution/0.3.2-popos22.04/preuves/acces-direct.json)
+
+La qualification de l’AppImage finale a été effectuée hors ligne sous Ubuntu 22.04.5 avec glibc 2.35. La mise à jour depuis 0.3.1 et le retour à 0.3.1 ont conservé les données et les documents originaux du coffre de test. [Installation et récupération](../../distribution/0.3.2-popos22.04/README.md) · [Qualification](../../distribution/0.3.2-popos22.04/validation-popos22.04.json)

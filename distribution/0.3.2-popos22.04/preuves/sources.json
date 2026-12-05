@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "source_commit": "b4cdb61ce2e82d8c8aa991409979de0d915344f8",
+  "frontend_tests": 300,
+  "dashboard_engine_tests": 13,
+  "typecheck_and_bundle": "passed",
+  "rustfmt": "passed",
+  "lockfiles_and_repository_notices": "passed",
+  "contracts": {
+    "aliased_dtos": 2,
+    "error_codes": 25,
+    "invoke_wrappers": 101,
+    "registered_commands": 101,
+    "rust_handlers": 101,
+    "shared_dtos": 150,
+    "shared_fields": 1206
+  }
+}

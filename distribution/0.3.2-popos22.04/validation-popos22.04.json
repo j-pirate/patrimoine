@@ -1,0 +1,61 @@
+{
+  "version": "0.3.2",
+  "source_commit": "b4cdb61ce2e82d8c8aa991409979de0d915344f8",
+  "source_git_tree": "6aed8f63b9162c1e77ebf4d185f5ed6a73233a44",
+  "source_sha256": "d5db43105864796d6058b512419c873e108feefeef7fb08c0132207fecc31b58",
+  "artifact": {
+    "file": "Patrimoine_0.3.2_amd64.AppImage",
+    "size_bytes": 85309944,
+    "sha256": "b3bf22c247658a0d963c64c653668b2ac21a93939273c516aa950bd88758739a"
+  },
+  "build_glibc": {
+    "implementation": "glibc",
+    "version": "2.35"
+  },
+  "environment": "Ubuntu 22.04.5 LTS, Xvfb, extraction AppImage, réseau coupé",
+  "direct_access": "preuves/acces-direct.json",
+  "native_runs": {
+    "smoke": {
+      "passed_steps": 50,
+      "proof": "preuves/parcours-desktop.json"
+    },
+    "upgrade": {
+      "passed_steps": 6,
+      "proof": "preuves/mise-a-jour-appimage.json",
+      "source_tables": 62,
+      "source_rows": 758,
+      "originals_preserved": 2
+    }
+  },
+  "abi": {
+    "elf_files": 175,
+    "symlinks_skipped": 33,
+    "max_required": {
+      "strong": {
+        "GLIBC": "GLIBC_2.35",
+        "GLIBCXX": "GLIBCXX_3.4.30",
+        "CXXABI": "CXXABI_1.3.9"
+      },
+      "weak": {
+        "GLIBC": "GLIBC_2.30",
+        "GLIBCXX": null,
+        "CXXABI": null
+      }
+    },
+    "failure_count": 0,
+    "optional_absence_count": 0,
+    "proof": "preuves/ubuntu22-abi.json"
+  },
+  "notices": {
+    "files_verified": 734,
+    "components": 468,
+    "ubuntu_components": 113,
+    "proof": "preuves/extraction-check.json"
+  },
+  "source_tests": "preuves/sources.json",
+  "recovery_kit": {
+    "schema": 6,
+    "path": "../0.2.0-popos22.04/Patrimoine_0.2.0_recuperation.zip",
+    "proof": "../0.2.0-popos22.04/preuves/kit-recuperation.json"
+  }
+}
