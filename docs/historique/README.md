@@ -2,6 +2,7 @@
 
 ## Rapports des versions publiées
 
+- [Patrimoine 0.4.0, périodes rapides et journal filtrable](../../distribution/0.4.0-popos22.04/README.md#vérifications)
 - [Patrimoine 0.3.2, accès aux documents et aux financements](../../distribution/0.3.2-popos22.04/README.md#vérifications)
 - [Patrimoine 0.3.1, saisie guidée et recherche](../../distribution/0.3.1-popos22.04/README.md#vérifications)
 - [Patrimoine 0.3.0, tableau de bord et navigation](../../distribution/0.3.0-popos22.04/README.md#vérifications)

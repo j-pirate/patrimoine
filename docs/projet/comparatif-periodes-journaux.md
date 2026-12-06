@@ -21,3 +21,10 @@ Le journal de Patrimoine affichait douze opérations sur le coffre de test. Le s
 - Rejouer les trois périodes à une date de consultation historique. Vérifier la borne du 29 février, la saisie libre, le délai de recalcul, le focus au clavier et l’accord entre le rapport et son export.
 - Filtrer le journal bancaire et celui des caisses par texte, dates et compte. Vérifier les dates inclusives, les bornes inversées, le compteur, la remise à zéro et les lignes d’un transfert.
 - Mettre les guides à jour. Construire Patrimoine 0.4.0 en AppImage x86_64 sous Ubuntu 22.04 et vérifier la reprise d’un coffre de test 0.3.2 au schéma SQLite 6.
+
+## Résultats de la version 0.4.0
+
+- **Périodes.** Les trois raccourcis sont accessibles au clavier, avec le focus conservé pendant le calcul. Les deux dates restent lisibles à 900 × 650. Au 29 février 2024, **12 mois** commence le 28 février 2023. L’export du rapport filtré sur l’or a repris ces deux bornes et la séquence de connaissance 120. La date libre et la fréquence annuelle restent accessibles.
+- **Journal.** Le coffre fictif présentait douze opérations bancaires. Le texte, les bornes inclusives et le compte ont réduit successivement la liste à sept, deux, puis une opération. Le transfert bancaire retenu garde toutes ses lignes. Le test des caisses a aussi conservé les trois lignes d’un change avec frais. Une plage inversée affiche une erreur et la réinitialisation retrouve le journal du compte sélectionné. Les soldes et les données du coffre sont restés identiques. [Mesures avant et après](../../distribution/0.4.0-popos22.04/preuves/comparatif.json)
+
+L’AppImage finale a été construite et vérifiée hors ligne sous Ubuntu 22.04.5 avec glibc 2.35. La mise à jour depuis 0.3.2 et le retour à 0.3.2 ont conservé les données et les documents originaux du coffre de test. [Installation et récupération](../../distribution/0.4.0-popos22.04/README.md) · [Qualification](../../distribution/0.4.0-popos22.04/validation-popos22.04.json)

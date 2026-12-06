@@ -1,0 +1,113 @@
+{
+  "tableau_de_bord": {
+    "panneau_avance_replie_pour_les_raccourcis": true,
+    "focus_conserve": true,
+    "fenetre_minimale": {
+      "largeur_page": 900,
+      "elements": 5,
+      "fin_verticale": 576,
+      "fenetre": [
+        900,
+        650
+      ],
+      "position_verticale": 508,
+      "elements_dans_largeur": true
+    },
+    "periodes": {
+      "Cette année": [
+        "2024-01-01",
+        "2024-02-29"
+      ],
+      "12 mois": [
+        "2023-02-28",
+        "2024-02-29"
+      ],
+      "3 ans": [
+        "2021-02-28",
+        "2024-02-29"
+      ]
+    },
+    "debut_annuel_apres_changement_de_date": "2023-03-31",
+    "debut_manuel_conserve": "2022-10-15",
+    "export": {
+      "requete": {
+        "context": "family",
+        "entity_id": null,
+        "date": "2024-02-29",
+        "from_date": "2023-02-28",
+        "interval": "annual",
+        "knowledge_sequence": 120,
+        "filters": {
+          "country": null,
+          "currency": null,
+          "category": "or",
+          "owner_entity_id": null,
+          "query": ""
+        }
+      },
+      "points": [
+        "2023-02-28",
+        "2023-12-31",
+        "2024-02-29"
+      ]
+    }
+  },
+  "journal": {
+    "lignes_initiales": 12,
+    "lignes_recherche_sans_accent": 7,
+    "recherche_par_reference": "Dividende synthétique",
+    "bornes_inclusives": [
+      "2020-01-03",
+      "2020-01-04"
+    ],
+    "lignes_apres_filtre_compte": 1,
+    "transfert_preserve": true,
+    "intervalle_inverse_signale": true,
+    "lecture_seule": true,
+    "compte_conserve_apres_reinitialisation": true,
+    "focus_recherche_apres_reinitialisation": true,
+    "lignes_compte_apres_reinitialisation": 7,
+    "solde_inchange": true
+  },
+  "journal_caisses": {
+    "lignes_initiales": 2,
+    "bornes_inclusives": [
+      "2020-01-05",
+      "2020-01-05"
+    ],
+    "conversion_a_trois_lignes_preservee": true,
+    "caisse_conservee_apres_reinitialisation": true,
+    "lignes_caisse_apres_reinitialisation": 2
+  },
+  "knowledge_sequence": 120,
+  "coffre_inchange": true,
+  "status": "passed",
+  "appimage_sha256": "dbb564f3045c03fa438d55fbc8437b79c872fc0f2f398ca921ace87de61045ce",
+  "mesures_de_reference": {
+    "version": "0.3.2",
+    "appimage_sha256": "b3bf22c247658a0d963c64c653668b2ac21a93939273c516aa950bd88758739a",
+    "observations": {
+      "tableau_de_bord": {
+        "debut_masque_par_panneau": true,
+        "frequence": "monthly",
+        "debut": "2026-01-01",
+        "raccourcis_visibles": [],
+        "panneau_replie": true
+      },
+      "journal": {
+        "compte_visible": true,
+        "recherche_visible": false,
+        "filtres_visibles": [
+          "treasury-filter"
+        ],
+        "dates_visibles": [],
+        "lignes": 12,
+        "date_la_plus_ancienne": "2020-01-01",
+        "date_la_plus_recente": "2024-06-01"
+      },
+      "knowledge_sequence": 120,
+      "coffre_inchange": true,
+      "status": "passed"
+    }
+  }
+}

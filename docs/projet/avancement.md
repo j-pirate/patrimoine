@@ -2,6 +2,7 @@
 
 ## Versions publiées après le plan initial
 
+- **0.4.0** ajoute des périodes rapides au tableau de bord et des filtres texte et date au journal des comptes et des caisses. [Comparatif](comparatif-periodes-journaux.md) · [AppImage](../../distribution/0.4.0-popos22.04/README.md)
 - **0.3.2** ouvre les fiches documentaires depuis la recherche et la saisie liée depuis les mouvements d’un financement. [Audit](acces-direct-documents-financements.md) · [AppImage](../../distribution/0.3.2-popos22.04/README.md)
 - **0.3.1** affiche les dates de prise d’effet dans les formulaires guidés, améliore les destinations de recherche et clarifie les montants inconnus. [Audit](ameliorations-usage-quotidien.md) · [AppImage](../../distribution/0.3.1-popos22.04/README.md)
 - **0.3.0** rend les graphiques de répartition et d’évolution accessibles dès le tableau de bord et corrige le retour vers les onglets immobiliers. [Audit et qualification](repères-visuels-navigation.md) · [AppImage](../../distribution/0.3.0-popos22.04/README.md)

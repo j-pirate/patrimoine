@@ -1,12 +1,12 @@
 # Tableaux de bord et rapports
 
-Guide mis à jour le **4 décembre 2026, Europe/Paris**. Les graphiques présentent les données enregistrées dans le coffre, sans jeu de démonstration ajouté à l’espace utilisateur. [Preuves de validation des calculs et des lectures historiques](../historique/validation-phase-9.md)
+Guide mis à jour le **6 décembre 2026, Europe/Paris**. Les graphiques présentent les données enregistrées dans le coffre, sans jeu de démonstration ajouté à l’espace utilisateur. [Preuves de validation des calculs et des lectures historiques](../historique/validation-phase-9.md)
 
 ## Choisir le contexte et calculer
 
 Ouvrez **Tableau de bord** et choisissez la famille ou un membre dans **Périmètre de consultation**. Pour remonter dans le temps, ouvrez **Date et historique**. La **Date de référence** détermine le jour de consultation. Les **Connaissances disponibles** déterminent les modifications que le rapport peut utiliser. Vous pouvez ainsi revoir une situation telle qu’elle était connue avant une correction.
 
-Le tableau de bord se calcule à l’ouverture et lorsque vous changez le périmètre ou la période. Dans le bilan familial ou individuel, **Période du rapport** propose **Cette année**, **12 mois** et **3 ans** sous les indicateurs. Les deux dates affichées sont les bornes du rapport. Un choix rapide suit la date de référence si vous la modifiez.
+Le tableau de bord se calcule à l’ouverture et lorsque vous changez le périmètre ou la période. Dans le bilan familial ou individuel, **Période du rapport** propose **Cette année**, **12 mois** et **3 ans** sous les indicateurs. Les deux dates affichées sont les bornes du rapport. Un choix rapide suit la date de référence si vous la modifiez. Pour une consultation au 29 février, une borne située en année ordinaire est ramenée au 28 février.
 
 Pour appliquer les filtres de biens et de dettes, ouvrez **Filtres, période et export du rapport**, puis choisissez **Actualiser le tableau de bord**. Vous pouvez y régler le **Début de la période** à la main et choisir la **Fréquence de l’historique**. Les choix rapides conservent les filtres et la fréquence. Le dernier point correspond à la date de référence. Tous les chiffres du rapport sont calculés à partir du même état du coffre.
 

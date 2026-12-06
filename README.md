@@ -2,13 +2,13 @@
 
 Application **Linux locale de gestion patrimoniale familiale**, en français. Elle permet de suivre plusieurs membres d'une famille, leurs actifs, leurs biens immobiliers, leurs comptes et leurs participations dans des sociétés.
 
-**Patrimoine 0.3.2 pour Pop!_OS 22.04 et Ubuntu 22.04.** La recherche ouvre directement la fiche d’un document. Depuis un financement, un raccourci mène à la saisie ou au rapprochement de son opération bancaire.
+**Patrimoine 0.4.0 pour Pop!_OS 22.04 et Ubuntu 22.04.** Le tableau de bord propose trois périodes rapides. Le journal des comptes et des caisses permet de retrouver une opération par libellé, référence ou dates.
 
 ## Télécharger et installer
 
 | Système | Paquet et instructions |
 | --- | --- |
-| **Pop!_OS 22.04 / Ubuntu 22.04 (x86_64)** | [Télécharger l’AppImage 0.3.2](https://github.com/j-pirate/patrimoine/raw/refs/heads/main/distribution/0.3.2-popos22.04/Patrimoine_0.3.2_amd64.AppImage) · [Installation et récupération](distribution/0.3.2-popos22.04/README.md) |
+| **Pop!_OS 22.04 / Ubuntu 22.04 (x86_64)** | [Télécharger l’AppImage 0.4.0](https://github.com/j-pirate/patrimoine/raw/refs/heads/main/distribution/0.4.0-popos22.04/Patrimoine_0.4.0_amd64.AppImage) · [Installation et récupération](distribution/0.4.0-popos22.04/README.md) |
 | **Debian 13 (x86_64)** | [Archive 0.1.1 pour Debian 13](distribution/0.1.1/README.md) |
 
 Choisissez le paquet correspondant à votre distribution. [Voir tous les téléchargements](distribution/README.md)
@@ -40,7 +40,7 @@ Patrimoine fonctionne localement sans compte externe et sans mise à jour automa
 
 La qualification utilise des coffres fictifs. Les essais graphiques de l’AppImage s’exécutent sous Ubuntu 22.04 avec Xvfb. Le rapport décrit les contrôles, le périmètre et les limites de la qualification.
 
-[Validation 0.3.2](distribution/0.3.2-popos22.04/README.md#vérifications) · [Audit des accès directs](docs/projet/acces-direct-documents-financements.md) · [Revue de sécurité](docs/technique/revue-securite.md)
+[Validation 0.4.0](distribution/0.4.0-popos22.04/README.md#vérifications) · [Comparatif des périodes et des journaux](docs/projet/comparatif-periodes-journaux.md) · [Revue de sécurité](docs/technique/revue-securite.md)
 
 ## Licence
 
