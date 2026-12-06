@@ -139,13 +139,79 @@ describe('Tableau de bord sourcé', () => {
   });
 
   it('recalcule la période et le pas avec la date économique courante sans courbe fictive', async () => {
-    const { user } = await open();
+    const { user, p, rerender } = await open();
     await user.click(screen.getByText('Filtres, période et export du rapport'));
     fireEvent.change(screen.getByLabelText('Début de la période'), { target: { value: '2024-02-29' } });
     await waitFor(() => expect(api.getDashboard).toHaveBeenLastCalledWith({ ...request, from_date: '2024-02-29' }));
+    const quickPeriods = within(screen.getByRole('group', { name: 'Période du rapport' }));
+    expect(quickPeriods.getAllByRole('button', { pressed: false })).toHaveLength(3);
     fireEvent.change(screen.getByLabelText('Fréquence de l’historique'), { target: { value: 'annual' } });
     await waitFor(() => expect(api.getDashboard).toHaveBeenLastCalledWith({ ...request, from_date: '2024-02-29', interval: 'annual' }));
     expect(screen.getByText(/Du 2024-02-29 au 2026-03-31/)).toBeVisible();
+    rerender(<DashboardPage {...p} context={{ ...p.context, date: '2024-03-31' }} />);
+    await waitFor(() => expect(api.getDashboard).toHaveBeenLastCalledWith({ ...request, date: '2024-03-31', from_date: '2024-02-29', interval: 'annual' }));
+    expect(quickPeriods.getAllByRole('button', { pressed: false })).toHaveLength(3);
+    rerender(<DashboardPage {...p} context={{ ...p.context, date: '2024-02-28' }} />);
+    await waitFor(() => expect(api.getDashboard).toHaveBeenLastCalledWith({ ...request, date: '2024-02-28', from_date: '2024-01-01', interval: 'annual' }));
+    expect(quickPeriods.getByRole('button', { name: 'Cette année', pressed: true })).toBeVisible();
+  });
+
+  it('calcule les périodes relatives à D et exporte les dates, les filtres et la séquence affichés', async () => {
+    const p = props();
+    const context = { ...p.context, personId: 'alice', date: '2024-02-29', knowledgeSequence: 0 };
+    const { rerender } = render(<DashboardPage {...p} context={context} />);
+    const user = userEvent.setup();
+    await screen.findByRole('region', { name: 'Résultats du tableau de bord' });
+    const period = screen.getByRole('group', { name: 'Période du rapport' });
+    const choices = within(period);
+    expect(choices.getByRole('button', { name: 'Cette année', pressed: true })).toBeVisible();
+    expect(screen.getByLabelText('Début de la période')).not.toBeVisible();
+    await user.click(screen.getByText('Filtres, période et export du rapport'));
+    await user.selectOptions(screen.getByLabelText('Fréquence de l’historique'), 'annual');
+    await user.selectOptions(screen.getByLabelText('Pays'), 'CH');
+    await user.click(choices.getByRole('button', { name: '12 mois' }));
+    const filtered: DashboardRequest = {
+      ...request, context: 'person', entity_id: 'alice', date: context.date, from_date: '2023-02-28', interval: 'annual',
+      knowledge_sequence: 0, filters: { ...request.filters, country: 'CH' },
+    };
+    await waitFor(() => expect(api.getDashboard).toHaveBeenLastCalledWith(filtered));
+    expect([...period.querySelectorAll('time')].map(time => time.dateTime)).toEqual(['2023-02-28', '2024-02-29']);
+    expect(screen.getByLabelText('Début de la période')).toHaveValue('2023-02-28');
+    rerender(<DashboardPage {...p} context={{ ...context, date: '2025-04-30' }} />);
+    await waitFor(() => expect(api.getDashboard).toHaveBeenLastCalledWith({ ...filtered, from_date: '2024-04-30', date: '2025-04-30' }));
+    expect(choices.getByRole('button', { name: '12 mois', pressed: true })).toBeVisible();
+    await user.click(choices.getByRole('button', { name: '3 ans' }));
+    const finalRequest = { ...filtered, from_date: '2022-04-30', date: '2025-04-30' };
+    await screen.findByRole('region', { name: 'Résultats du tableau de bord' });
+    expect(api.getDashboard).toHaveBeenLastCalledWith(finalRequest);
+    vi.mocked(api.chooseDashboardReportDestination).mockResolvedValue('/test/rapport-periode.json');
+    await user.click(screen.getByRole('button', { name: 'Exporter le rapport filtré' }));
+    await waitFor(() => expect(api.exportDashboardReport).toHaveBeenCalledExactlyOnceWith(finalRequest, '/test/rapport-periode.json'));
+  });
+
+  it('garde le focus et écarte une période qui finit après le calcul du dernier choix', async () => {
+    const { user } = await open();
+    const old = deferred<DashboardReport>();
+    const current = deferred<DashboardReport>();
+    vi.mocked(api.getDashboard).mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise);
+    const choices = within(screen.getByRole('group', { name: 'Période du rapport' }));
+    const oneYear = choices.getByRole('button', { name: '12 mois' });
+    const threeYears = choices.getByRole('button', { name: '3 ans' });
+    oneYear.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(api.getDashboard).toHaveBeenLastCalledWith({ ...request, from_date: '2025-03-31' }));
+    expect(oneYear).toHaveFocus();
+    expect(oneYear).toBeEnabled();
+    expect(screen.queryByRole('region', { name: 'Résultats du tableau de bord' })).not.toBeInTheDocument();
+    await user.tab();
+    expect(threeYears).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(api.getDashboard).toHaveBeenLastCalledWith({ ...request, from_date: '2023-03-31' }));
+    await act(async () => current.resolve(answer({ ...request, from_date: '2023-03-31' })));
+    await act(async () => old.resolve(answer({ ...request, from_date: '2025-03-31' })));
+    expect(screen.getByRole('region', { name: 'Résultats du tableau de bord' })).toBeVisible();
+    expect(threeYears).toHaveAttribute('aria-pressed', 'true');
+    expect(threeYears).toHaveFocus();
   });
 
   it('présente la société sans fabriquer un net et désactive les filtres de positions', async () => {
@@ -159,6 +225,8 @@ describe('Tableau de bord sourcé', () => {
     expect(api.getDashboard).toHaveBeenLastCalledWith({ ...request, context: 'company', entity_id: 'company' });
     expect(screen.getByLabelText('Pays')).toBeDisabled();
     expect(screen.getByLabelText('Pays')).toHaveValue('');
+    expect(screen.queryByRole('group', { name: 'Période du rapport' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Début de la période')).toHaveValue(request.from_date);
     expect(screen.queryByRole('article', { name: 'Patrimoine net' })).not.toBeInTheDocument();
     expect(screen.getByText(/aucun patrimoine net de société n’est déduit/)).toBeVisible();
     expect(screen.getByText(/Cette absence ne confirme pas un inventaire complet/)).toBeVisible();

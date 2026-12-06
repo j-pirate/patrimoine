@@ -40,6 +40,14 @@ Le compte EUR diminue de `102 EUR`, le compte TND augmente de `330 TND`. Le taux
 
 Une caisse physique ne peut pas présenter de solde connu négatif aux dates contrôlées. Un compte bancaire négatif constitue un découvert présenté en passif. Ne pas créer en plus un contrat de prêt représentant ce même découvert : cela compterait deux fois l’obligation.
 
+## Retrouver des mouvements dans le journal
+
+Dans **Journal et transferts**, **Rechercher une opération** filtre les libellés et les références en ignorant les accents et la casse. Les dates **Du** et **Au** sont facultatives. Chaque borne renseignée est incluse et se combine avec le texte et le compte ou la caisse sélectionnée.
+
+Le compteur indique le nombre d’opérations affichées. Toutes les lignes de chaque opération restent visibles, y compris les deux côtés d’un transfert. Les filtres s’appliquent à l’affichage du journal, y compris en lecture historique. Le calcul du solde utilise toujours la date et les connaissances sélectionnées pour la consultation.
+
+**Réinitialiser les filtres du journal** efface le texte et les dates en conservant le compte ou la caisse. Depuis la liste des comptes ou des caisses, **Voir les mouvements** ouvre le journal du compte choisi avec le texte et les dates vides.
+
 ## Comparer un relevé au journal
 
 Dans **Relevés et soldes**, choisir **Ajouter un relevé**. Indiquer le compte, la date du relevé, son solde et sa référence, puis ajouter éventuellement un document justificatif. Le formulaire actuel exige la référence même lorsqu’un document est choisi ; l’API accepte aussi un document identifié sans référence textuelle.

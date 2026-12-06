@@ -24,6 +24,11 @@ const sourceKinds: Record<string, string> = { rent_payment: 'Paiement locatif', 
 export const treasuryLineId = () => globalThis.crypto.randomUUID();
 const blankLine = (account_id = '', role = 'principal'): TreasuryEntry => ({ line_id: treasuryLineId(), account_id, amount: '', role });
 const signed = (amount: string, negative: boolean) => `${negative ? '-' : ''}${amount.trim().replace(/^-/, '')}`;
+const emptyJournalFilter = { query: '', from: '', to: '' };
+
+function normalizedJournalText(value: string) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('fr-FR');
+}
 
 export default function TreasuryPage({ mode, registry, context, onChanged, onBusyChange, onNavigateRegistry, initialTab = 'accounts' }: {
   mode: 'bank' | 'cash'; registry: RegistrySnapshot; context: ViewContext;
@@ -45,12 +50,14 @@ export default function TreasuryPage({ mode, registry, context, onChanged, onBus
   const [removal, setRemoval] = useState<Row | null>(null);
   const [removalReason, setRemovalReason] = useState('');
   const [selectedAccount, setSelectedAccount] = useState('');
+  const [journalFilter, setJournalFilter] = useState(emptyJournalFilter);
   const [report, setReport] = useState<TreasuryReport | null>(null);
   const [loadedKnowledge, setLoadedKnowledge] = useState<number | null | undefined>(undefined);
   const requestId = useRef(0);
   const reportId = useRef(0);
   const reportRegion = useRef<HTMLElement>(null);
   const journalHeading = useRef<HTMLHeadingElement>(null);
+  const journalSearch = useRef<HTMLInputElement>(null);
   const focusJournal = useRef(false);
   const readOnly = context.knowledgeSequence != null;
   useEffect(() => { onBusyChange(loading || pending || childBusy); return () => onBusyChange(false); }, [loading, pending, childBusy, onBusyChange]);
@@ -82,7 +89,19 @@ export default function TreasuryPage({ mode, registry, context, onChanged, onBus
   const openingAccounts = new Set(snapshot?.transactions
     .filter(transaction => transaction.kind === 'opening')
     .flatMap(transaction => transaction.entries.map(entry => entry.account_id)));
-  const journal = snapshot?.transactions.filter(t => t.entries.some(e => accounts.some(a => a.id === e.account_id)) && (!selectedAccount || t.entries.some(e => e.account_id === selectedAccount))) ?? [];
+  const journalQuery = normalizedJournalText(journalFilter.query.trim());
+  const invalidJournalPeriod = !!journalFilter.from && !!journalFilter.to && journalFilter.from > journalFilter.to;
+  const journalAccountIds = new Set(accounts.map(account => account.id));
+  const journal = tab === 'journal' && !invalidJournalPeriod ? snapshot?.transactions.filter(transaction =>
+    transaction.entries.some(entry => journalAccountIds.has(entry.account_id) && (!selectedAccount || entry.account_id === selectedAccount))
+    && (!journalFilter.from || transaction.effective_on >= journalFilter.from)
+    && (!journalFilter.to || transaction.effective_on <= journalFilter.to)
+    && (!journalQuery || normalizedJournalText(transaction.label).includes(journalQuery) || normalizedJournalText(transaction.reference).includes(journalQuery)),
+  ) ?? [] : [];
+  const hasJournalFilter = Boolean(journalFilter.query || journalFilter.from || journalFilter.to);
+  const emptyJournalMessage = !accounts.length ? 'Créez un compte ou une caisse pour suivre ses mouvements.'
+    : hasJournalFilter ? 'Aucun mouvement ne correspond aux filtres du journal.'
+      : 'Aucun mouvement dans la sélection. Ajoutez une opération pour suivre les entrées et les sorties.';
   const allSources = {
     rent_payment: rentals?.payments.map(p => ({ id: p.id, revision_id: p.revision_id, label: `${p.reference || 'Réception locative'} · ${p.amount} ${p.currency} · ${p.effective_on}`, amount: p.amount })) ?? [],
     rental_expense: rentals?.expenses.map(p => ({ id: p.id, revision_id: p.revision_id, label: `${assetName(p.asset_id)} · ${p.amount} ${p.currency} · ${p.paid_on || 'Décaissement à préciser'}`, amount: signed(p.amount, true) })) ?? [],
@@ -124,6 +143,7 @@ export default function TreasuryPage({ mode, registry, context, onChanged, onBus
   }
   function openJournal(accountId: string, focusHeading = true) {
     chooseAccount(accountId);
+    setJournalFilter(emptyJournalFilter);
     focusJournal.current = focusHeading;
     setTab('journal');
     setEditor(null);
@@ -141,6 +161,12 @@ export default function TreasuryPage({ mode, registry, context, onChanged, onBus
   const input = (key: string, label: string, required = false, type = 'text', hint?: string) => <Field id={`treasury-${key}`} label={label} hint={hint}><input id={`treasury-${key}`} aria-describedby={hint ? `treasury-${key}-help` : undefined} type={type} required={required} value={v[key] || ''} onChange={event => update(key, event.currentTarget.value)} /></Field>;
   const select = (key: string, label: string, choices: { id: string; label: string }[], required = true, hint?: string) => <Field id={`treasury-${key}`} label={label} hint={hint}><select id={`treasury-${key}`} aria-describedby={hint ? `treasury-${key}-help` : undefined} required={required} value={v[key] || ''} onChange={event => update(key, event.currentTarget.value)}>{options(choices)}</select></Field>;
   const accountOptions = snapshot?.accounts.map(a => ({ id: a.id, label: accountName(a.id) })) ?? [];
+  const accountFilter = <Field id="treasury-filter" label={mode === 'cash' ? 'Caisse consultée' : 'Compte consulté'}>
+    <select id="treasury-filter" value={selectedAccount} disabled={pending} onChange={event => chooseAccount(event.currentTarget.value)}>
+      <option value="">{mode === 'cash' ? 'Toutes les caisses' : 'Tous les comptes'}</option>
+      {accounts.map(account => <option key={account.id} value={account.id}>{accountName(account.id)}</option>)}
+    </select>
+  </Field>;
   const actions = (kind: Kind, row: Row) => <div className="row-actions"><button type="button" className="button secondary small-button" disabled={pending || readOnly} onClick={() => edit(kind, row)}>Modifier</button><button type="button" className="text-button" disabled={pending || readOnly} onClick={() => { setRemoval(row); setRemovalReason(''); setEditor(null); }}>Annuler l’enregistrement</button></div>;
   function table(title: string, headers: string[], rows: ReactNode[], empty: string) {
     return <section className="card">
@@ -158,7 +184,30 @@ export default function TreasuryPage({ mode, registry, context, onChanged, onBus
     {error && <RegistryNotice error><strong>Opération impossible.</strong><p>{error}</p><p>En cas de conflit ou de source déjà liée, rechargez les données et vérifiez les références. La confirmation d’enregistrement apparaît séparément ci-dessous.</p><button type="button" className="button secondary" disabled={pending} onClick={() => { void reload(); }}>Recharger la trésorerie</button></RegistryNotice>}
     {message && <RegistryNotice>{message}</RegistryNotice>}
     {snapshot && rentals && properties && debts && loadedKnowledge === (context.knowledgeSequence ?? null) && <>
-      {accounts.length > 0 && ['accounts', 'journal', 'reconciliations'].includes(tab) && <section className="card registry-filters"><Field id="treasury-filter" label={mode === 'cash' ? 'Caisse consultée' : 'Compte consulté'}><select id="treasury-filter" value={selectedAccount} disabled={pending} onChange={event => chooseAccount(event.currentTarget.value)}><option value="">{mode === 'cash' ? 'Toutes les caisses' : 'Tous les comptes'}</option>{accounts.map(a => <option key={a.id} value={a.id}>{accountName(a.id)}</option>)}</select></Field></section>}
+      {accounts.length > 0 && ['accounts', 'journal', 'reconciliations'].includes(tab) && <section className="card registry-filters" aria-label={tab === 'journal' ? 'Filtres du journal' : undefined}>
+        {tab === 'journal' ? <>
+          <div className="form-grid">
+            {accountFilter}
+            <Field label="Rechercher une opération" id="treasury-journal-search">
+              <input ref={journalSearch} id="treasury-journal-search" type="search" placeholder="Libellé ou référence" value={journalFilter.query} disabled={pending}
+                onChange={event => { const query = event.currentTarget.value; setJournalFilter(current => ({ ...current, query })); }} />
+            </Field>
+            <Field label="Du" id="treasury-journal-from">
+              <input id="treasury-journal-from" type="date" value={journalFilter.from} disabled={pending} aria-invalid={invalidJournalPeriod} aria-describedby={invalidJournalPeriod ? 'treasury-journal-date-error' : undefined}
+                onChange={event => { const from = event.currentTarget.value; setJournalFilter(current => ({ ...current, from })); }} />
+            </Field>
+            <Field label="Au" id="treasury-journal-to">
+              <input id="treasury-journal-to" type="date" value={journalFilter.to} disabled={pending} aria-invalid={invalidJournalPeriod} aria-describedby={invalidJournalPeriod ? 'treasury-journal-date-error' : undefined}
+                onChange={event => { const to = event.currentTarget.value; setJournalFilter(current => ({ ...current, to })); }} />
+            </Field>
+          </div>
+          <div className="button-row">
+            {invalidJournalPeriod ? <p id="treasury-journal-date-error" role="alert">La date de fin doit être égale ou postérieure à la date de début.</p>
+              : <p className="muted small" role="status">{journal.length} {journal.length <= 1 ? 'opération affichée' : 'opérations affichées'}</p>}
+            <button type="button" className="button secondary small-button" disabled={pending || !hasJournalFilter} onClick={() => { setJournalFilter(emptyJournalFilter); journalSearch.current?.focus(); }}>Réinitialiser les filtres du journal</button>
+          </div>
+        </> : accountFilter}
+      </section>}
       {tab === 'accounts' && <>
         {table(mode === 'cash' ? 'Caisses suivies' : 'Comptes suivis', ['Nom et devise', 'Titulaire et lieu', 'Début du suivi', 'Actions'], accounts.filter(a => !selectedAccount || a.id === selectedAccount).map(a => <tr key={a.id}>
           <td><strong>{assetName(a.asset_id)}</strong><small>{a.currency}{a.archived ? ' · archivé' : ''}</small></td>
@@ -182,7 +231,10 @@ export default function TreasuryPage({ mode, registry, context, onChanged, onBus
           </div>
         </details>
       </>}
-      {tab === 'journal' && <><section className="card"><div className="section-title"><h2 ref={journalHeading} tabIndex={-1}>Opérations du journal</h2><button type="button" className="button" disabled={pending || readOnly || !snapshot.accounts.length} onClick={() => edit('transaction')}>Ajouter une opération</button></div><p>Suivez les entrées, les sorties et les transferts de vos comptes.</p><details className="advanced-disclosure"><summary>Comment saisir un transfert ou un change</summary><p>Saisissez deux lignes « Principal » pour deux comptes distincts, avec un montant négatif au débit et un montant positif au crédit. Un transfert utilise la même devise et deux montants opposés. Un change utilise deux devises différentes, avec le montant exécuté dans chaque devise. Saisissez les frais sur une ligne séparée de rôle « Frais », avec un montant négatif.</p></details></section>{table('Journal des mouvements', ['Date et nature', 'Libellé', 'Montants par compte', 'Actions'], journal.map(t => <tr key={t.id}><td>{t.effective_on}<small>{transactionKinds[t.kind] || t.kind}</small></td><td>{t.label}<small>{t.reference}</small></td><td>{t.entries.map(line => <div key={line.line_id}>{accountName(line.account_id)} : <strong>{line.amount}</strong><small>{roles[line.role] || line.role}</small></div>)}</td><td>{actions('transaction', t)}</td></tr>), accounts.length ? 'Aucun mouvement dans la sélection. Ajoutez une opération pour suivre les entrées et les sorties.' : 'Créez un compte ou une caisse pour suivre ses mouvements.')}</>}
+      {tab === 'journal' && <>
+        <section className="card"><div className="section-title"><h2 ref={journalHeading} tabIndex={-1}>Opérations du journal</h2><button type="button" className="button" disabled={pending || readOnly || !snapshot.accounts.length} onClick={() => edit('transaction')}>Ajouter une opération</button></div><p>Suivez les entrées, les sorties et les transferts de vos comptes.</p><details className="advanced-disclosure"><summary>Comment saisir un transfert ou un change</summary><p>Saisissez deux lignes « Principal » pour deux comptes distincts, avec un montant négatif au débit et un montant positif au crédit. Un transfert utilise la même devise et deux montants opposés. Un change utilise deux devises différentes, avec le montant exécuté dans chaque devise. Saisissez les frais sur une ligne séparée de rôle « Frais », avec un montant négatif.</p></details></section>
+        {!invalidJournalPeriod && table('Journal des mouvements', ['Date et nature', 'Libellé', 'Montants par compte', 'Actions'], journal.map(t => <tr key={t.id}><td>{t.effective_on}<small>{transactionKinds[t.kind] || t.kind}</small></td><td>{t.label}<small>{t.reference}</small></td><td>{t.entries.map(line => <div key={line.line_id}>{accountName(line.account_id)} : <strong>{line.amount}</strong><small>{roles[line.role] || line.role}</small></div>)}</td><td>{actions('transaction', t)}</td></tr>), emptyJournalMessage)}
+      </>}
       {tab === 'reconciliations' && <><section className="card"><div className="section-title"><h2>Rapprocher un relevé</h2><button type="button" className="button" disabled={pending || readOnly || !accounts.length} onClick={() => edit('reconciliation')}>Ajouter un relevé</button></div><p>L’écart est calculé contre le journal à la date du relevé. Il ne crée jamais une écriture de correction.</p></section>{table('Relevés enregistrés', ['Compte', 'Date', 'Solde constaté', 'Référence', 'Actions'], snapshot.reconciliations.filter(r => accounts.some(a => a.id === r.account_id) && (!selectedAccount || r.account_id === selectedAccount)).map(r => <tr key={r.id}><td>{accountName(r.account_id)}</td><td>{r.effective_on}</td><td>{r.statement_balance}</td><td>{r.statement_reference}</td><td>{actions('reconciliation', r)}</td></tr>), 'Aucun relevé enregistré. Ajoutez le solde d’un relevé pour le comparer au journal.')}</>}
       {tab === 'links' && <><section className="card"><div className="section-title"><h2>Lier une source à une ligne déjà enregistrée</h2><button type="button" className="button" disabled={pending || readOnly || !snapshot.transactions.length} onClick={() => edit('link')}>Rapprocher une source financière</button></div><p>Choisissez cette action si le mouvement figure déjà dans le journal. La source reste unique ; aucun deuxième crédit ou débit n’est créé.</p></section>{table('Sources rapprochées', ['Nature', 'Montant lié', 'Composante', 'Références', 'Actions'], snapshot.cash_links.map(link => <tr key={link.id}><td>{sourceKinds[link.source_kind] || link.source_kind}</td><td>{link.amount}</td><td>{link.component === 'full' ? 'Montant complet' : link.component === 'interest' ? 'Intérêts' : roles[link.component] || 'Composante financière'}{link.side && <small>{link.side === 'debtor' ? 'Débiteur' : 'Créancier'}</small>}</td><td><details><summary>Sources exactes</summary><p className="hash">Source : {link.source_revision_id}<br />Journal : {link.transaction_revision_id}<br />Ligne : {link.line_id}</p></details></td><td>{actions('link', link)}</td></tr>), 'Aucun mouvement rapproché. Enregistrez un mouvement et sa recette ou sa dépense pour les relier.')}</>}
       {tab === 'postings' && <CashPostings registry={registry} context={context} treasury={snapshot} rentals={rentals} properties={properties} debts={debts} onChanged={changed} onBusyChange={setChildBusy} />}

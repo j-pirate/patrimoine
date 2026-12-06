@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../services/api';
 import { emptyRegistry } from '../services/registry-types';
 import type { RegistrySnapshot } from '../services/registry-types';
-import type { TreasuryAccount, TreasuryReport, TreasurySnapshot } from '../services/treasury-types';
+import type { TreasuryAccount, TreasuryReport, TreasurySnapshot, TreasuryTransaction } from '../services/treasury-types';
 import type { RentalSnapshot } from '../services/rental-types';
 import TreasuryPage from './treasury';
 
@@ -24,10 +24,10 @@ const snapshot: TreasurySnapshot = { accounts: [account, { ...account, id: 'cash
 const rentals: RentalSnapshot = { leases: [], lease_terms: [], lease_term_revisions: [], dues: [], payments: [{ id: 'rent-payment', revision_id: 'rent-payment-r3', lease_id: 'lease', kind: 'receipt', amount: '400', currency: 'EUR', effective_on: '2026-03-05', original_payment_id: null, recipient_entity_id: 'owner', reference: 'Loyer mars déclaré', unlinked_reason: 'À rapprocher' }], allocations: [], expenses: [], knowledge_sequence: 42 };
 const report: TreasuryReport = { account_id: 'bank', asset_id: 'bank-asset', date: '2026-03-31', knowledge_sequence: 42, currency: 'EUR', status: 'complete', balance_original: '110.00', exact_balance: { num: '110', den: '1' }, balance_eur: '110.00', exact_balance_eur: { num: '110', den: '1' }, known_movement_total: { num: '10', den: '1' }, overdraft: false, opening_transaction_id: 'opening', executed_fx: [], reconciliations: [{ reconciliation_id: 'statement', revision_id: 'statement-r1', effective_on: '2026-03-31', statement_balance: '100', calculated_balance: '110.00', difference: '-10.00', exact_difference: { num: '-10', den: '1' } }], conversions: [], source_ids: ['opening-r1', 'receipt-r2'], warnings: [] };
 const emptyDebts = { contracts: [], terms: [], movements: [], receivable_adjustments: [], schedules: [], payment_allocations: [], asset_links: [], guarantees: [], coverages: [], knowledge_sequence: 42 };
-async function open(k: number | null = null) {
-  const props = { mode: 'bank' as const, registry, context: { personId: null, date: '2026-03-31', knowledgeSequence: k }, onChanged: vi.fn().mockResolvedValue(undefined), onBusyChange: vi.fn(), onNavigateRegistry: vi.fn() };
+async function open(k: number | null = null, mode: 'bank' | 'cash' = 'bank') {
+  const props = { mode, registry, context: { personId: null, date: '2026-03-31', knowledgeSequence: k }, onChanged: vi.fn().mockResolvedValue(undefined), onBusyChange: vi.fn(), onNavigateRegistry: vi.fn() };
   const view = render(<TreasuryPage {...props} />);
-  await screen.findByRole('heading', { name: 'Comptes suivis' });
+  await screen.findByRole('heading', { name: mode === 'cash' ? 'Caisses suivies' : 'Comptes suivis' });
   return { user: userEvent.setup(), props, ...view };
 }
 beforeEach(() => {
@@ -93,6 +93,83 @@ describe('Trésorerie locale', () => {
     const input = vi.mocked(api.saveTreasuryTransaction).mock.calls[0][0];
     expect(input.entries.map(e => [e.account_id, e.amount, e.role])).toEqual([['bank', '-100', 'principal'], ['cash', '330,000', 'principal'], ['bank', '-2', 'fee']]);
     expect(api.convertCurrency).not.toHaveBeenCalled();
+  });
+
+  it('combine compte, libellé ou référence et bornes inclusives sans tronquer le transfert', async () => {
+    const operation = snapshot.transactions[0];
+    const transfer: TreasuryTransaction = {
+      ...operation, id: 'transfer', revision_id: 'transfer-r', kind: 'transfer', effective_on: '2026-03-06',
+      label: 'Virement vers l’épargne', reference: 'RÉF-2026',
+      entries: [
+        { line_id: 'transfer-out', account_id: 'bank', amount: '-320', role: 'principal' },
+        { line_id: 'transfer-in', account_id: 'savings', amount: '320', role: 'principal' },
+      ],
+    };
+    const earlier = { ...operation, id: 'earlier', revision_id: 'earlier-r', label: 'Virement antérieur', effective_on: '2026-03-04', reference: 'RÉF-2026' };
+    const otherAccount = {
+      ...operation, id: 'other', revision_id: 'other-r', label: 'Virement de l’autre compte', effective_on: '2026-03-06', reference: 'RÉF-2026',
+      entries: [{ line_id: 'other-line', account_id: 'savings', amount: '80', role: 'principal' }],
+    };
+    vi.mocked(api.listTreasuryAt).mockResolvedValue({ ...snapshot,
+      accounts: [...snapshot.accounts, { ...account, id: 'savings', revision_id: 'savings-r' }],
+      transactions: [...snapshot.transactions, transfer, earlier, otherAccount],
+    });
+    const { user } = await open(42);
+    await user.click(screen.getByRole('button', { name: 'Journal et transferts' }));
+    const filters = within(screen.getByRole('region', { name: 'Filtres du journal' }));
+    const search = filters.getByRole('searchbox', { name: 'Rechercher une opération' });
+    const accountSelect = filters.getByLabelText('Compte consulté');
+    const from = filters.getByLabelText('Du');
+    const to = filters.getByLabelText('Au');
+    await user.selectOptions(accountSelect, 'bank');
+    await user.type(search, 'EPARGNE');
+    expect(filters.getByRole('status')).toHaveTextContent('1 opération affichée');
+    expect(screen.getByText('Virement vers l’épargne')).toBeVisible();
+    await user.clear(search);
+    await user.type(search, 'ref-2026');
+    expect(filters.getByRole('status')).toHaveTextContent('2 opérations affichées');
+    expect(screen.queryByText('Virement de l’autre compte')).not.toBeInTheDocument();
+    fireEvent.change(from, { target: { value: '2026-03-06' } });
+    fireEvent.change(to, { target: { value: '2026-03-06' } });
+    expect(filters.getByRole('status')).toHaveTextContent('1 opération affichée');
+    const row = within(screen.getByText('Virement vers l’épargne').closest('tr')!);
+    expect(row.getByText('-320')).toBeVisible();
+    expect(row.getByText('320')).toBeVisible();
+    expect(row.getByRole('button', { name: 'Modifier' })).toBeDisabled();
+    expect(screen.queryByText('Virement antérieur')).not.toBeInTheDocument();
+    fireEvent.change(to, { target: { value: '2026-03-05' } });
+    expect(filters.getByRole('alert')).toHaveTextContent(/date de fin doit être égale ou postérieure/);
+    expect(screen.queryByText('Virement vers l’épargne')).not.toBeInTheDocument();
+    await user.click(filters.getByRole('button', { name: 'Réinitialiser les filtres du journal' }));
+    expect(accountSelect).toHaveValue('bank');
+    expect(search).toHaveValue('');
+    expect(search).toHaveFocus();
+    expect(from).toHaveValue('');
+    expect(to).toHaveValue('');
+    expect(filters.getByRole('status')).toHaveTextContent('3 opérations affichées');
+    expect(api.listTreasuryAt).toHaveBeenCalledExactlyOnceWith(42);
+    expect(api.getTreasuryReport).not.toHaveBeenCalled();
+    expect(api.saveTreasuryTransaction).not.toHaveBeenCalled();
+  });
+
+  it('filtre les caisses et réserve les nouveaux contrôles au journal', async () => {
+    const cashDeposit = {
+      ...snapshot.transactions[0], id: 'cash-receipt', revision_id: 'cash-receipt-r', label: 'Dépôt espèces',
+      entries: [{ line_id: 'cash-deposit', account_id: 'cash', amount: '40', role: 'principal' }],
+    };
+    vi.mocked(api.listTreasuryAt).mockResolvedValue({ ...snapshot, transactions: [...snapshot.transactions, cashDeposit] });
+    const { user } = await open(null, 'cash');
+    expect(screen.queryByRole('searchbox', { name: 'Rechercher une opération' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Voir les mouvements' }));
+    const filters = within(screen.getByRole('region', { name: 'Filtres du journal' }));
+    expect(filters.getByLabelText('Caisse consultée')).toHaveValue('cash');
+    await user.type(filters.getByRole('searchbox', { name: 'Rechercher une opération' }), 'depot');
+    expect(filters.getByRole('status')).toHaveTextContent('1 opération affichée');
+    expect(screen.getByText('Dépôt espèces')).toBeVisible();
+    expect(screen.queryByText('Loyer reçu au journal')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Relevés et soldes' }));
+    expect(screen.queryByRole('region', { name: 'Filtres du journal' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Caisse consultée')).toHaveValue('cash');
   });
 
   it('présente un écart de relevé retourné par Rust sans créer d’ajustement', async () => {

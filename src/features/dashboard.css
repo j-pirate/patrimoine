@@ -44,6 +44,9 @@
 .dashboard-quality li { margin: 13px 0; font-size: .8rem; line-height: 1.6; }
 .dashboard-quality li strong { font-weight: 500; }
 .dashboard-quality li code { display: block; color: #665c46; font-size: .7rem; overflow-wrap: anywhere; }
+.dashboard-period { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: .82rem; }
+.dashboard-period .button-row { gap: 6px; }
+.dashboard-period-dates { margin: 0; color: #53675b; }
 .dashboard-primary-charts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; align-items: start; }
 .dashboard-charts-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px; align-items: start; }
 .dashboard-chart { min-width: 0; padding: 24px; background: #fff; border: 1px solid #dfe7dc; border-radius: 10px; box-shadow: 0 2px 4px #173d3305; }

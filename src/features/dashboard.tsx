@@ -18,6 +18,23 @@ const categories = [
 const categoryLabel = (key: string) => categories.find(([value]) => value === key)?.[1] ?? key;
 const emptyFilters = (): DashboardFilters => ({ country: null, currency: null, category: null, owner_entity_id: null, query: '' });
 const frequencyLabel = (value: string) => ({ monthly: 'Mensuelle', quarterly: 'Trimestrielle', annual: 'Annuelle' })[value] ?? value;
+const dateLabel = (date: string) => date.split('-').reverse().join('/');
+
+const periodChoices = [
+  ['current-year', 'Cette année'], ['twelve-months', '12 mois'], ['three-years', '3 ans'],
+] as const;
+type PeriodChoice = (typeof periodChoices)[number][0];
+type ReportPeriod = { kind: PeriodChoice } | { kind: 'custom'; fromDate: string };
+
+function periodStart(date: string, choice: PeriodChoice): string {
+  const [year, month, day] = date.split('-');
+  if (choice === 'current-year') return `${year}-01-01`;
+  const startYear = Number(year) - (choice === 'twelve-months' ? 1 : 3);
+  if (startYear < 1) return '0001-01-01';
+  const leapYear = startYear % 4 === 0 && (startYear % 100 !== 0 || startYear % 400 === 0);
+  const startDay = month === '02' && day === '29' && !leapYear ? '28' : day;
+  return `${String(startYear).padStart(4, '0')}-${month}-${startDay}`;
+}
 
 // Amounts remain decimal strings. Number conversion belongs only to chart geometry.
 function amount(value: string | null, currency = 'EUR'): string {
@@ -29,11 +46,11 @@ function amount(value: string | null, currency = 'EUR'): string {
 export default function DashboardPage({ registry, context, status, onNavigate }: {
   registry: RegistrySnapshot; context: ViewContext; status: VaultStatus; onNavigate: (page: string) => void;
 }) {
-  const [fromDate, setFromDate] = useState(`${context.date.slice(0, 4)}-01-01`);
+  const [period, setPeriod] = useState<ReportPeriod>({ kind: 'current-year' });
   const [interval, setInterval] = useState<'monthly' | 'annual'>('monthly');
   const [companySelection, setCompanySelection] = useState({ id: '', personId: context.personId });
   const [filters, setFilters] = useState<DashboardFilters>(emptyFilters);
-  const [loaded, setLoaded] = useState<{ key: string; report: DashboardReport } | null>(null);
+  const [loaded, setLoaded] = useState<{ key: string; scopeKey: string; report: DashboardReport } | null>(null);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
@@ -41,6 +58,7 @@ export default function DashboardPage({ registry, context, status, onNavigate }:
   const requestId = useRef(0);
   const companyId = companySelection.personId === context.personId ? companySelection.id : '';
   const knowledge = context.knowledgeSequence ?? registry.knowledge_sequence;
+  const fromDate = period.kind === 'custom' ? period.fromDate : periodStart(context.date, period.kind);
   const request: DashboardRequest = useMemo(() => ({
     context: companyId ? 'company' : context.personId ? 'person' : 'family',
     entity_id: companyId || context.personId,
@@ -70,7 +88,7 @@ export default function DashboardPage({ registry, context, status, onNavigate }:
     setCompanySelection({ id: '', personId: context.personId });
   }, [context.personId]);
   useEffect(() => {
-    if (fromDate > context.date) setFromDate(`${context.date.slice(0, 4)}-01-01`);
+    setPeriod(previous => previous.kind === 'custom' && previous.fromDate > context.date ? { kind: 'current-year' } : previous);
   }, [context.date]);
   async function calculate(event?: FormEvent) {
     event?.preventDefault();
@@ -82,7 +100,7 @@ export default function DashboardPage({ registry, context, status, onNavigate }:
       const result = await api.getDashboard(request);
       if (id !== requestId.current || currentKey.current !== requestedKey) return;
       if (!result || !result.request) throw new Error('Le tableau de bord n’a pas pu être chargé. Actualisez le calcul.');
-      setLoaded({ key: requestedKey, report: result });
+      setLoaded({ key: requestedKey, scopeKey, report: result });
     } catch (failure) {
       if (id === requestId.current && currentKey.current === requestedKey) setError(errorMessage(failure));
     } finally {
@@ -129,12 +147,12 @@ export default function DashboardPage({ registry, context, status, onNavigate }:
     {error && <RegistryNotice error>{error}</RegistryNotice>}
     {message && <RegistryNotice>{message}</RegistryNotice>}
     {loading && <p role="status" className="dashboard-loading">Calcul de votre situation patrimoniale…</p>}
-    {!report && !loading && !error && loaded && <RegistryNotice>Les filtres ont changé. Ouvrez les options et actualisez le tableau de bord pour afficher les résultats.</RegistryNotice>}
+    {!report && !loading && !error && loaded?.scopeKey === scopeKey && <RegistryNotice>Les filtres ont changé. Ouvrez les options et actualisez le tableau de bord pour afficher les résultats.</RegistryNotice>}
     <div className={report ? 'dashboard-results' : 'dashboard-calculation'} role={report ? 'region' : undefined} aria-label={report ? 'Résultats du tableau de bord' : undefined} data-knowledge-sequence={report?.knowledge_sequence}>
       <section className="dashboard-result-heading" aria-label="Synthèse patrimoniale">
         <div><h2>{title}</h2>{title !== scopeName && <p className="muted">{scopeName}</p>}</div>
         <div className="dashboard-result-meta">
-          <span className="muted">Au <time dateTime={reportDate}>{reportDate.split('-').reverse().join('/')}</time></span>
+          <span className="muted">Au <time dateTime={reportDate}>{dateLabel(reportDate)}</time></span>
           <span className="dashboard-local-state"><span className="status-dot" aria-hidden="true" />Accessible</span>
         </div>
       </section>
@@ -151,16 +169,25 @@ export default function DashboardPage({ registry, context, status, onNavigate }:
         {report.filters_applied && <RegistryNotice>Les montants correspondent aux filtres choisis. Les alertes restent celles du périmètre complet.</RegistryNotice>}
         {report.totals && <Totals totals={report.totals} positions={report.positions} />}
         {!!report.warnings.length && <Alerts report={report} />}
-        {firstPositions && !hasHistoricalAmounts && charts ? <details className="card dashboard-disclosure">
-          <summary>Données des graphiques</summary><div className="dashboard-disclosure-content">{charts}</div>
-        </details> : charts}
       </>}
+      {!companyId && <div className="dashboard-period" role="group" aria-labelledby="dashboard-period-label">
+        <strong id="dashboard-period-label">Période du rapport</strong>
+        <div className="button-row">{periodChoices.map(([choice, label]) => <button key={choice} type="button"
+          className={`button small-button${period.kind === choice ? '' : ' secondary'}`} aria-pressed={period.kind === choice}
+          disabled={exporting} onClick={() => setPeriod({ kind: choice })}>{label}</button>)}</div>
+        {fromDate && fromDate <= context.date && <p className="dashboard-period-dates">
+          Du <time dateTime={fromDate}>{dateLabel(fromDate)}</time> au <time dateTime={context.date}>{dateLabel(context.date)}</time>
+        </p>}
+      </div>}
+      {firstPositions && !hasHistoricalAmounts && charts ? <details className="card dashboard-disclosure">
+        <summary>Données des graphiques</summary><div className="dashboard-disclosure-content">{charts}</div>
+      </details> : charts}
     <details className="card dashboard-filters dashboard-disclosure">
       <summary>Filtres, période et export du rapport</summary>
       <form onSubmit={event => { void calculate(event); }}>
         <fieldset disabled={exporting}>
           <div className="dashboard-filter-grid">
-            <div><label htmlFor="dashboard-from-date">Début de la période</label><input id="dashboard-from-date" type="date" required max={context.date} value={fromDate} onChange={event => setFromDate(event.currentTarget.value)} /></div>
+            <div><label htmlFor="dashboard-from-date">Début de la période</label><input id="dashboard-from-date" type="date" required max={context.date} value={fromDate} onChange={event => setPeriod({ kind: 'custom', fromDate: event.currentTarget.value })} /></div>
             <div><label htmlFor="dashboard-interval">Fréquence de l’historique</label><select id="dashboard-interval" value={interval} onChange={event => setInterval(event.currentTarget.value as 'monthly' | 'annual')}><option value="monthly">Mensuelle</option><option value="annual">Annuelle</option></select></div>
             <div><label htmlFor="dashboard-company">Vue de société</label><select id="dashboard-company" value={companyId} onChange={event => chooseCompany(event.currentTarget.value)}><option value="">Vue familiale ou individuelle</option>{registry.entities.filter(entity => entity.kind === 'company').map(entity => <option value={entity.id} key={entity.id}>{name(entity.id)}</option>)}</select></div>
           </div>
