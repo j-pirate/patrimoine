@@ -8,6 +8,7 @@
 
 ## Historique des décisions et des corrections
 
+- [Comparatif des périodes et des journaux](comparatif-periodes-journaux.md)
 - [Accès direct aux documents et aux opérations de financement](acces-direct-documents-financements.md)
 - [Améliorations de la saisie et de la consultation](ameliorations-usage-quotidien.md)
 - [Audit des repères visuels et de la navigation](repères-visuels-navigation.md)
