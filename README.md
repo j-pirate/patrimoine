@@ -4,7 +4,7 @@ Application de bureau en français pour suivre un patrimoine individuel ou famil
 
 ## Installation
 
-[Télécharger le paquet .deb](https://github.com/j-pirate/patrimoine/releases/download/v0.1.0/patrimoine_0.1.0_all.deb) · [Version et somme de contrôle](https://github.com/j-pirate/patrimoine/releases/tag/v0.1.0)
+[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.0/patrimoine_0.1.0_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v0.1.0) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.0/SHA256SUMS)
 
 Ouvrez le fichier avec l’installateur de Pop!_OS ou exécutez cette commande depuis le dossier du téléchargement.
 
