@@ -1,0 +1,417 @@
+"""Formulaires de saisie. Le registre valide les données avant toute écriture."""
+
+import sqlite3
+
+from PyQt5.QtCore import QDate, Qt, QTimer
+from PyQt5.QtGui import QPainter
+from PyQt5.QtWidgets import (
+    QCheckBox,
+    QDateEdit,
+    QDialog,
+    QLineEdit,
+    QSpinBox,
+    QWidget,
+)
+
+from .art import MUTED, TEAL, glyph, icon
+from .ledger import TITLES, UNITS, plain
+from .widgets import DANGER, Combo, button, label, layout, row, scroll
+
+
+def entry(hint="", text=""):
+    w = QLineEdit(text)
+    w.setPlaceholderText(hint)
+    w.setClearButtonEnabled(True)
+    return w
+
+
+def field(caption, control):
+    box = layout(gap=5)
+    box.addWidget(label(caption, 13, bold=True))
+    if isinstance(control, QWidget):
+        control.setAccessibleName(caption)
+        box.addWidget(control)
+    else:
+        box.addLayout(control)
+    return box
+
+
+class Dialog(QDialog):
+    def __init__(self, parent, title, action="Enregistrer", width=474, role="primary", symbol=None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
+        self.setFixedWidth(width)
+        self.wrap = layout(self, 17, 24)
+        head = row()
+        head.addWidget(label(title, 21, bold=True))
+        head.addStretch()
+        head.addWidget(button("", self.reject, "x", "quiet", "Fermer", 32))
+        self.wrap.addLayout(head)
+        area = QWidget()
+        self.body = layout(area, 13, (0, 0, 4, 0))
+        self.scroller = scroll(area)
+        self.wrap.addWidget(self.scroller, 1)
+        self.error = label("", 13, DANGER, wrap=True)
+        self.error.hide()
+        self.wrap.addWidget(self.error)
+        footer = row()
+        footer.addStretch()
+        self.cancel = button("Annuler", self.reject)
+        footer.addWidget(self.cancel)
+        self.submit = button(action, self.save, symbol, role)
+        footer.addWidget(self.submit)
+        if role == "primary":
+            self.submit.setDefault(True)
+        self.wrap.addLayout(footer)
+        self.result_value = None
+
+    def fit(self):
+        height = self.body.totalHeightForWidth(self.width() - 50) + 6
+        if height < 7:
+            height = self.body.sizeHint().height() + 6
+        area = self.screen().availableGeometry()
+        extra = self.error.heightForWidth(self.width() - 48) + 17 if self.error.isVisible() else 0
+        self.scroller.setFixedHeight(min(height, max(175, area.height() - 214 - extra)))
+        self.adjustSize()
+        if self.isVisible():
+            frame = self.frameGeometry()
+            if frame.bottom() > area.bottom() - 8:
+                self.move(frame.x(), max(area.top(), area.bottom() - frame.height() - 8))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.fit()
+
+    def problem(self, text):
+        self.error.setText(text)
+        self.error.show()
+        self.fit()
+
+    def save(self):
+        try:
+            self.result_value = self.commit()
+        except (ValueError, sqlite3.Error, OSError) as exc:
+            self.problem(str(exc))
+            return
+        self.accept()
+
+    def commit(self):
+        return True
+
+
+def confirm(parent, title, detail, action, fn):
+    dialog = Dialog(parent, title, action, role="danger")
+    dialog.body.addWidget(label(detail, 14, MUTED, wrap=True))
+    dialog.commit = fn
+    dialog.cancel.setFocus()
+    return dialog.exec_()
+
+
+def inform(parent, title, message):
+    dialog = Dialog(parent, title, "Fermer")
+    dialog.body.addWidget(label(message, 14, MUTED, wrap=True))
+    dialog.cancel.hide()
+    dialog.exec_()
+
+
+class ScopeForm(Dialog):
+    def __init__(self, parent, book, kind, current=None):
+        noun = "groupe" if kind == "group" else "profil"
+        super().__init__(
+            parent,
+            f"Modifier le {noun}" if current else f"Créer un {noun}",
+            "Enregistrer" if current else f"Créer le {noun}",
+        )
+        self.book, self.kind, self.current = book, kind, current
+        self.name = entry(
+            "Famille Martin" if kind == "group" else "Prénom ou pseudonyme", current.name if current else ""
+        )
+        self.name.setMaxLength(48)
+        self.body.addLayout(field(f"Nom du {noun}", self.name))
+        self.checks = {}
+        if kind == "group":
+            self.body.addWidget(label("Membres du groupe", 14, bold=True))
+            self.body.addWidget(
+                label(
+                    "Choisissez au moins deux profils. Le groupe affiche la somme "
+                    "de leurs patrimoines sans modifier leurs actifs.",
+                    14,
+                    MUTED,
+                    wrap=True,
+                )
+            )
+            for person in book.scopes():
+                if person.kind == "person":
+                    check = QCheckBox(person.name.replace("&", "&&"))
+                    check.setChecked(bool(current and person.id in current.members))
+                    check.setCursor(Qt.PointingHandCursor)
+                    self.checks[person.id] = check
+                    self.body.addWidget(check)
+        else:
+            self.body.addWidget(
+                label(
+                    "Ce profil dispose de sa propre liste d’actifs sur cet ordinateur.",
+                    13,
+                    MUTED,
+                    wrap=True,
+                )
+            )
+        self.name.setFocus()
+
+    def commit(self):
+        ids = [key for key, check in self.checks.items() if check.isChecked()]
+        return self.book.save_scope(
+            self.kind, self.name.text(), ids, self.current.id if self.current else None
+        )
+
+
+class CurrencyForm(Dialog):
+    def __init__(self, parent, book, current=None):
+        super().__init__(parent, "Modifier la devise" if current else "Ajouter une devise")
+        self.book, self.current = book, current
+        self.code = entry("EUR", current["code"] if current else "")
+        self.code.setMaxLength(3)
+        self.code.setEnabled(not current)
+        self.name = entry("Euro", current["name"] if current else "")
+        self.symbol = entry("€", current["symbol"] if current else "")
+        self.rate = entry("Ex. 1,10", plain(current["rate"]) if current and current["rate"] else "")
+        top = row()
+        top.addLayout(field("Code", self.code), 1)
+        top.addLayout(field("Nom", self.name), 2)
+        top.addLayout(field("Symbole", self.symbol), 1)
+        self.body.addLayout(top)
+        self.body.addLayout(field("Valeur d’une unité en dollars US (facultatif)", self.rate))
+        self.body.addWidget(
+            label(
+                "Le taux s’applique à tous les profils. Sans taux, la devise reste "
+                "visible et les conversions attendent votre saisie.",
+                13,
+                MUTED,
+                wrap=True,
+            )
+        )
+        self.code.textEdited.connect(self.suggest)
+        (self.rate if current else self.code).setFocus()
+
+    def suggest(self, text):
+        presets = {
+            "EUR": ("Euro", "€"),
+            "GBP": ("Livre sterling", "£"),
+            "CHF": ("Franc suisse", "CHF"),
+            "JPY": ("Yen", "¥"),
+            "CAD": ("Dollar canadien", "$ CA"),
+            "AUD": ("Dollar australien", "$ AU"),
+        }
+        if not self.name.isModified():
+            self.name.setText(presets.get(text.upper(), ("", ""))[0])
+        if not self.symbol.isModified():
+            self.symbol.setText(presets.get(text.upper(), ("", ""))[1])
+
+    def commit(self):
+        return self.book.save_currency(
+            self.code.text(),
+            self.name.text(),
+            self.symbol.text(),
+            self.rate.text(),
+            edit=bool(self.current),
+        )
+
+
+class DayInput(QDateEdit):
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.drawPixmap(self.width() - 23, (self.height() - 16) // 2, glyph("down", MUTED, 16))
+
+    def wheelEvent(self, event):
+        event.ignore()
+
+
+class CountInput(QSpinBox):
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        p = QPainter(self)
+        p.drawPixmap(self.width() - 21, self.height() // 2, glyph("down", MUTED, 15))
+        p.translate(self.width() - 6, self.height() // 2)
+        p.rotate(180)
+        p.drawPixmap(0, 0, glyph("down", MUTED, 15))
+
+    def wheelEvent(self, event):
+        event.ignore()
+
+
+class AssetForm(Dialog):
+    def __init__(self, parent, book, scope, current=None, kind="cash"):
+        super().__init__(
+            parent,
+            "Modifier l’actif" if current else "Ajouter un actif",
+            "Enregistrer" if current else "Ajouter l’actif",
+            width=632,
+        )
+        self.book, self.scope, self.current = book, scope, current
+        self.body.addWidget(label(f"Profil individuel  ·  {scope.name}", 13, TEAL, True, wrap=True))
+        self.kind = current["kind"] if current else kind
+        choices = row(gap=8)
+        self.choices = {}
+        for key, title in TITLES.items():
+            b = button(title, lambda k=key: self.set_kind(k), key, "choice", height=41, size=17)
+            choices.addWidget(b, 2 if key == "metal" else 1)
+            self.choices[key] = b
+        self.body.addLayout(choices)
+
+        self.names = QWidget()
+        name_row = row(self.names)
+        self.name = entry("Nom de l’actif", current["name"] if current else "")
+        self.country = entry("Ex. France", (current["country"] or "") if current else "")
+        name_row.addLayout(field("Nom", self.name), 3)
+        self.place = QWidget()
+        layout(self.place).addLayout(field("Pays", self.country))
+        name_row.addWidget(self.place, 2)
+        self.body.addWidget(self.names)
+
+        self.types = QWidget()
+        types = layout(self.types, 6)
+        top = row()
+        top.addWidget(label("Composition de l’achat", 13, bold=True))
+        top.addStretch()
+        top.addWidget(button("Ajouter un type", self.add_type, "plus", "link", height=29))
+        types.addLayout(top)
+        self.lots = []
+        self.rows = layout(gap=6)
+        types.addLayout(self.rows)
+        self.body.addWidget(self.types)
+        for lot in (current["lots"] if current else []) or [("Appartement", 1)]:
+            self.add_type(*lot)
+
+        self.measures = QWidget()
+        measures = row(self.measures)
+        self.quantity = entry(
+            "Ex. 0,025", plain(current["quantity"]) if current and current["quantity"] else ""
+        )
+        self.unit = Combo()
+        self.unit.addItems(UNITS)
+        if current and current["unit"]:
+            self.unit.setCurrentText(current["unit"])
+        measures.addLayout(field("Poids ou quantité", self.quantity), 3)
+        measures.addLayout(field("Unité", self.unit), 2)
+        self.body.addWidget(self.measures)
+
+        self.day = DayInput()
+        self.day.setCalendarPopup(True)
+        self.day.setDisplayFormat("dd/MM/yyyy")
+        self.day.setDate(QDate.fromString(current["day"], Qt.ISODate) if current else QDate.currentDate())
+        self.day.setAccessibleName("Date")
+        self.money = entry("0,00", plain(current["amount"]) if current else "")
+        self.currency = Combo()
+        self.currency.setAccessibleName("Devise")
+        self.load_codes(current["code"] if current else None)
+        cost = row(gap=10)
+        dates = layout(gap=5)
+        self.day_caption = label("Date", 13, bold=True)
+        dates.addWidget(self.day_caption)
+        dates.addWidget(self.day)
+        cost.addLayout(dates, 4)
+        prices = layout(gap=5)
+        self.amount_caption = label("Montant", 13, bold=True)
+        prices.addWidget(self.amount_caption)
+        prices.addWidget(self.money)
+        cost.addLayout(prices, 5)
+        currencies = row(gap=5)
+        currencies.addWidget(self.currency, 1)
+        currencies.addWidget(button("", self.add_currency, "plus", "", "Ajouter une devise", height=39))
+        cost.addLayout(field("Devise", currencies), 4)
+        self.body.addLayout(cost)
+        self.hint = label("", 13, MUTED, wrap=True)
+        self.body.addWidget(self.hint)
+        self.set_kind(self.kind)
+        (self.money if self.kind == "cash" else self.name).setFocus()
+
+    def load_codes(self, chosen):
+        self.currency.clear()
+        for code, info in self.book.currencies().items():
+            self.currency.addItem(code, code)
+            self.currency.setItemData(self.currency.count() - 1, info["name"], Qt.ToolTipRole)
+        if chosen:
+            self.currency.setCurrentText(chosen)
+
+    def add_currency(self):
+        form = CurrencyForm(self, self.book)
+        if form.exec_():
+            self.load_codes(form.result_value)
+
+    def add_type(self, name="Garage", count=1):
+        wrap = QWidget()
+        bar = row(wrap, 8)
+        quantity = CountInput()
+        quantity.setAccessibleName("Nombre de biens")
+        quantity.setRange(1, 999999)
+        quantity.setValue(count)
+        quantity.setFixedWidth(108)
+        type_name = Combo()
+        type_name.setAccessibleName("Type de bien")
+        type_name.setEditable(True)
+        type_name.addItems(["Appartement", "Garage", "Maison", "Terrain", "Local commercial", "Immeuble"])
+        type_name.setCurrentText(name)
+        type_name.lineEdit().setMaxLength(48)
+        remove = button("", lambda: self.remove_type(wrap), "trash", "delete", "Retirer ce type", height=34)
+        bar.addWidget(quantity)
+        bar.addWidget(label("×", 16, MUTED))
+        bar.addWidget(type_name, 1)
+        bar.addWidget(remove)
+        self.rows.addWidget(wrap)
+        self.lots.append((wrap, quantity, type_name, remove))
+        self.lots[0][3].setEnabled(len(self.lots) > 1)
+        if self.isVisible():
+            wrap.show()
+            self.fit()
+            QTimer.singleShot(0, lambda: self.scroller.ensureWidgetVisible(wrap))
+
+    def remove_type(self, wrap):
+        if len(self.lots) > 1:
+            self.lots = [r for r in self.lots if r[0] != wrap]
+            self.rows.removeWidget(wrap)
+            wrap.hide()
+            wrap.deleteLater()
+            self.lots[0][3].setEnabled(len(self.lots) > 1)
+            self.fit()
+
+    def set_kind(self, kind):
+        self.kind = kind
+        self.error.hide()
+        for key, b in self.choices.items():
+            b.setObjectName("chosen" if key == kind else "choice")
+            b.setIcon(icon(key, TEAL if key == kind else MUTED, 17))
+            b.style().unpolish(b)
+            b.style().polish(b)
+        self.names.setVisible(kind != "cash")
+        self.place.setVisible(kind == "property")
+        self.measures.setVisible(kind == "metal")
+        self.types.setVisible(kind == "property")
+        self.day_caption.setText("Date" if kind == "cash" else "Date d’achat")
+        self.amount_caption.setText("Montant" if kind == "cash" else "Prix d’achat total")
+        self.money.setAccessibleName(self.amount_caption.text())
+        self.hint.setText(
+            {
+                "cash": "Chaque saisie s’ajoute au patrimoine. Pour actualiser un solde, modifiez sa fiche.",
+                "metal": "Indiquez le prix payé pour l’ensemble de la quantité saisie.",
+                "property": "Tous les biens de cet achat restent sur une seule fiche, avec un prix global.",
+            }[kind]
+        )
+        if self.isVisible():
+            self.fit()
+
+    def commit(self):
+        return self.book.save_asset(
+            self.scope,
+            self.kind,
+            self.day.date().toString(Qt.ISODate),
+            self.money.text(),
+            self.currency.currentData(),
+            name=self.name.text(),
+            country=self.country.text(),
+            quantity=self.quantity.text(),
+            unit=self.unit.currentText(),
+            lots=[(t.currentText(), n.value()) for _, n, t, _ in self.lots],
+            key=self.current["id"] if self.current else None,
+        )

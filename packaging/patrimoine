@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$(readlink -f "$0")")/../share/patrimoine"
+exec /usr/bin/python3 -EsB -m patrimoine "$@"

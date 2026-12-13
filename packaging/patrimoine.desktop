@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Patrimoine
+GenericName=Gestion de patrimoine
+Comment=Suivre les actifs et les devises de plusieurs profils
+Exec=patrimoine
+Icon=patrimoine
+Terminal=false
+Categories=Office;Finance;
+Keywords=patrimoine;actifs;immobilier;épargne;devises;
+StartupNotify=false
