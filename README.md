@@ -89,19 +89,19 @@ Une sortie retire une valeur du patrimoine. Pour enregistrer une vente, ajoutez 
 
 ![Une seule fiche immobilière avec les deux types de biens](docs/immobilier.png)
 
-Les dates suivent le format jour/mois/année. Les nombres acceptent une virgule ou un point, jusqu’à 15 chiffres entiers et 12 décimales. Les prix et montants peuvent être nuls. Les quantités et taux doivent être strictement positifs.
+Saisissez les dates au format jour/mois/année et les nombres avec une virgule ou un point (15 chiffres entiers et 12 décimales maximum). Le prix ou le montant d’une entrée peut être nul. Les retraits en numéraire, les quantités et les taux saisis doivent être strictement positifs. Pour un lot immobilier, indiquez de 1 à 999 999 biens par type.
 
 ## Profils et groupes
 
-Dans **Profils et groupes**, créez un groupe nommé, cochez au moins deux profils, puis cliquez sur **Voir**. La vue additionne les actifs des membres et indique leur propriétaire. Pour modifier un actif, sélectionnez son profil individuel.
+Dans **Profils et groupes**, cliquez sur **Créer un groupe**, donnez-lui un nom et cochez au moins deux profils. Validez avec **Créer le groupe**, puis cliquez sur **Voir**. La vue additionne les actifs des membres et indique leur propriétaire. Pour modifier un actif, sélectionnez son profil individuel.
 
 Un membre peut appartenir à plusieurs groupes. Modifier ou supprimer le groupe conserve tous les profils et leurs fiches. Pour un bien commun, saisissez uniquement la part de chaque personne ou inscrivez le bien une fois chez un seul membre.
 
-Un profil peut être supprimé lorsqu’il ne possède plus d’actif et n’appartient plus à aucun groupe. Retirez-le d’abord des groupes concernés. Si un groupe tombe à moins de deux membres, supprimez ce groupe.
+Un profil peut être supprimé si son historique est vide et s’il n’appartient à aucun groupe. Même soldée, une entrée bloque la suppression. Pour retirer un membre d’un groupe de deux, ajoutez un autre profil ou supprimez le groupe.
 
 ## Devises et calculs
 
-- Ajoutez un code de trois lettres, un nom, un symbole facultatif et la valeur d’une unité en USD. Le bouton **+** du formulaire d’actif permet aussi de créer une devise.
+- Saisissez un code de trois lettres et un nom. Le symbole et le taux en USD sont facultatifs. Le bouton **+** du formulaire d’actif permet aussi de créer une devise.
 - Les devises et taux sont communs à tous les profils. Le crayon permet de corriger un taux. Le code est fixe. Seule une devise inutilisée, autre que l’USD, peut être supprimée.
 - Le total en dollars est la somme des montants de chaque devise multipliés par son taux. Le taux de l’USD vaut 1. Si un taux nécessaire manque, les montants d’origine restent visibles et les conversions attendent votre saisie.
 - Les taux sont manuels et s’appliquent à toutes les dates. Les biens restent évalués au prix d’achat. Cette version ne récupère aucun cours de marché.
@@ -138,8 +138,8 @@ Les modifications du tableur restent dans celui-ci. Si sa création échoue apr�
 ### Restaurer une sauvegarde
 
 1. Quittez l’exemple et fermez les autres fenêtres de Patrimoine. Dans **? → Importer une sauvegarde**, sélectionnez le fichier `.sqlite3` créé par Patrimoine, y compris avec une version antérieure depuis la 0.1.0.
-2. [Comparez les deux récapitulatifs](docs/import.png). **Remplacer les données** remplace tous les profils et groupes en une fois, sans fusion. **Annuler** conserve l’état actuel.
-3. Patrimoine vérifie le fichier, crée une copie de sécurité avant le remplacement, puis revient à l’accueil. Le fichier importé reste intact. Si la copie de sécurité ou le remplacement échoue, les données actuelles sont conservées.
+2. Après vérification du fichier, [comparez les deux récapitulatifs](docs/import.png). **Annuler** conserve l’état actuel.
+3. Si vous cliquez sur **Remplacer les données**, Patrimoine crée une copie de sécurité, remplace toute la base sans fusion, y compris les devises et les taux, puis revient à l’accueil. Le fichier importé reste intact. En cas d’échec, les données actuelles sont conservées.
 
 **Pour annuler un import**, réimportez le fichier `avant-import-…sqlite3` dont le chemin s’affiche à la fin de l’opération. Il se trouve dans le dossier `sauvegardes/` à côté de la base.
 
@@ -155,7 +155,7 @@ Si l’application ne démarre plus, fermez-la, renommez le dossier `patrimoine`
 | --- | --- |
 | Ctrl+1 à Ctrl+4 | Accueil, Entrées et Sorties, Profils et groupes, Devises |
 | Ctrl+N | Ajouter une entrée depuis Accueil ou Entrées et Sorties |
-| Ctrl+H | Afficher ou masquer les montants |
+| Ctrl+H | Afficher ou masquer les montants sur l’accueil et dans le journal. Les formulaires de modification les affichent toujours. |
 | F1 | Aide, export, import et exemple |
 | Échap | Annuler le formulaire ouvert |
 
