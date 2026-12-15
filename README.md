@@ -1,9 +1,9 @@
 # Patrimoine · Paquets Linux
 
-[Télécharger Patrimoine 0.1.3 pour Pop!_OS 22.04](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.3/patrimoine_0.1.3_all.deb) · [SHA-256](v0.1.3/SHA256SUMS) · [Sources](https://github.com/j-pirate/patrimoine/tree/v0.1.3) · [Documentation](https://github.com/j-pirate/patrimoine/blob/main/README.md)
+[Télécharger Patrimoine 0.1.4 pour Pop!_OS 22.04](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.4/patrimoine_0.1.4_all.deb) · [SHA-256](v0.1.4/SHA256SUMS) · [Sources](https://github.com/j-pirate/patrimoine/tree/v0.1.4) · [Documentation](https://github.com/j-pirate/patrimoine/blob/main/README.md)
 
-Sauvegardez la base via **? → Sauvegarder la base** et fermez Patrimoine. Depuis le dossier du téléchargement, lancez `sudo apt install ./patrimoine_0.1.3_all.deb`.
+Dans la 0.1.3 ou une version antérieure, utilisez **? → Sauvegarder la base** et fermez Patrimoine. Depuis le dossier du téléchargement, lancez `sudo apt install ./patrimoine_0.1.4_all.deb`.
 
-Le premier lancement réunit les entrées et les sorties dans une suite chronologique par profil. Conservez la sauvegarde pour revenir à une version antérieure.
+La 0.1.4 vérifie la sauvegarde complète de tous les profils et crée en option un tableur LibreOffice. L’import du fichier `.sqlite3` remplace toute la base après confirmation et copie de sécurité.
 
-Anciens paquets · [0.1.2](v0.1.2/) · [0.1.1-1, renommée 0.1.2](v0.1.1-1/) · [0.1.1](v0.1.1/) · [0.1.0](v0.1.0/)
+Anciens paquets · [0.1.3](v0.1.3/) · [0.1.2](v0.1.2/) · [0.1.1-1, renommée 0.1.2](v0.1.1-1/) · [0.1.1](v0.1.1/) · [0.1.0](v0.1.0/)
