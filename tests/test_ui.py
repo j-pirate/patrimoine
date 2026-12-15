@@ -12,7 +12,7 @@ from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QDialog, QPushButton
 
 from patrimoine.__main__ import application
-from patrimoine.forms import AssetForm, CurrencyForm, ScopeForm
+from patrimoine.forms import AssetForm, CurrencyForm, OutflowForm, ScopeForm
 from patrimoine.ledger import Ledger, summarize
 from patrimoine.widgets import MASK, Banner, Diagram, Selector
 from patrimoine.window import MainWindow
@@ -179,7 +179,8 @@ class Workflow(unittest.TestCase):
         w = self.window
         click(find(w, "Découvrir un exemple"))
         self.assertTrue(w.demo)
-        self.assertEqual(len(w.items), 5)
+        self.assertEqual(len(w.items), 6)
+        self.assertEqual(w.findChild(Banner).total, "212 450,00 $")
         QTest.keyClick(w, Qt.Key_H, Qt.ControlModifier)
         self.app.processEvents()
         self.assertEqual(w.findChild(Banner).total, MASK)
@@ -188,6 +189,159 @@ class Workflow(unittest.TestCase):
         self.assertFalse(w.demo)
         self.assertEqual(w.book.scopes(), [])
         self.assertEqual(list(w.book.currencies()), ["USD"])
+
+    def test_journal_window_sizes(self):
+        w = self.window
+        w.toggle_demo()
+        w.select(w.book.scopes()[0], "wallet")
+        for width, height in [(820, 800), (820, 620), (1024, 706), (1200, 800)]:
+            w.resize(width, height)
+            self.app.processEvents()
+            self.assertEqual(w.view.horizontalScrollBar().maximum(), 0)
+            self.assertTrue(find(w, "Nouvelle sortie").isVisible())
+            self.assertTrue(find(w, "Nouvelle entrée").isVisible())
+
+    def test_outflow_journal(self):
+        w = self.window
+        person = self.book.save_scope("person", "Alice")
+        self.book.save_currency("EUR", "Euro", "€", "1.10")
+        key = self.book.save_asset(
+            person,
+            "property",
+            "2024-01-05",
+            "45000",
+            "EUR",
+            name="AB",
+            country="France",
+            lots=[("Garage", 3)],
+        )
+        self.book.save_asset(person, "cash", "2024-02-01", "1500", "EUR")
+        w.select(person)
+        self.app.processEvents()
+        click(find(w, "Entrées et Sorties"))
+        w.filter_selector.setCurrentIndex(w.filter_selector.findData("property"))
+
+        def garage(dlg):
+            self.assertEqual(dlg.item["id"], key)
+            self.assertFalse(dlg.source.isEnabled())
+            self.assertEqual(dlg.counts["Garage"].maximum(), 3)
+            self.assertEqual(dlg.day.minimumDate(), QDate(2024, 1, 5))
+            dlg.counts["Garage"].setValue(1)
+            dlg.day.setDate(QDate(2025, 5, 11))
+            self.assertIn("−15 000,00 €", dlg.preview.text())
+
+        self.dialog(lambda: click(find(w, "Sortir")), OutflowForm, garage)
+        self.assertEqual(w.origins[key]["balance"]["lots"], [("Garage", 2)])
+
+        def cash(dlg):
+            self.assertEqual(dlg.source.count(), 2)
+            dlg.source.setCurrentIndex(dlg.source.findData(key))
+            self.assertEqual(dlg.counts["Garage"].maximum(), 2)
+            dlg.source.setCurrentIndex(0)
+            self.assertEqual(dlg.item["kind"], "cash")
+            dlg.day.setDate(QDate(2025, 6, 2))
+            dlg.money.setText("2000")
+            click(dlg.submit)
+            self.assertTrue(dlg.error.isVisible())
+            dlg.money.setText("500")
+            self.assertIn("−500,00 €", dlg.preview.text())
+
+        self.dialog(lambda: click(find(w, "Nouvelle sortie")), OutflowForm, cash)
+        self.assertEqual(len(w.journal), 4)
+        self.assertEqual(w.journal[0]["day"], "2025-06-02")
+        w.direction_selector.setCurrentIndex(2)
+        w.search.setText("ab")
+        w.sort_selector.setCurrentIndex(1)
+        self.app.processEvents()
+        self.assertEqual(w.journal[0]["day"], "2024-01-05")
+        self.assertEqual(w.journal[-1]["day"], "2025-06-02")
+        self.assertEqual(w.direction, "out")
+        self.assertEqual(w.search.text(), "ab")
+        self.assertEqual(sum(block.isVisible() for block, _, _ in w.rows), 1)
+        self.dialog(
+            lambda: click(find(w, "Origine")),
+            QDialog,
+            lambda dlg: self.assertIn("Entrée", dlg.windowTitle()),
+        )
+        self.dialog(
+            lambda: click(find(w, "Modifier")), OutflowForm, lambda dlg: dlg.counts["Garage"].setValue(2)
+        )
+        self.assertEqual(w.origins[key]["balance"]["amount"], 15000)
+        click(find(w, "Accueil"))
+        self.assertEqual(w.findChild(Banner).total, "17 600,00 $")
+        click(find(w, "Entrées et Sorties"))
+        self.assertEqual(w.sort_selector.currentIndex(), 1)
+        w.direction_selector.setCurrentIndex(2)
+        self.dialog(lambda: click(find(w, "Supprimer")), QDialog, lambda dlg: None)
+        self.assertEqual(w.origins[key]["balance"]["amount"], 45000)
+        self.assertEqual(len(w.journal), 3)
+
+    def test_mixed_and_exhausted(self):
+        w = self.window
+        person = self.book.save_scope("person", "Alice")
+        key = self.book.save_asset(
+            person,
+            "property",
+            "2020-03-15",
+            "30000",
+            "USD",
+            name="A",
+            country="France",
+            lots=[("Garage", 1), ("Appartement", 2)],
+        )
+        w.select(person, "wallet")
+        self.app.processEvents()
+
+        def select_lot(dlg):
+            dlg.counts["Garage"].setValue(1)
+            self.assertTrue(dlg.money.isVisible())
+            dlg.money.setText("4000")
+
+        self.dialog(lambda: click(find(w, "Sortir")), OutflowForm, select_lot)
+        self.assertEqual(w.origins[key]["balance"]["amount"], 26000)
+
+        def all_left(dlg):
+            self.assertFalse(dlg.counts["Garage"].isEnabled())
+            click(find(dlg, "Tout retirer"))
+            self.assertFalse(dlg.money.isVisible())
+            self.assertIn("−26 000,00 $", dlg.preview.text())
+
+        self.dialog(lambda: click(find(w, "Sortir")), OutflowForm, all_left)
+        self.assertFalse(find(w, "Sortir").isEnabled())
+        click(find(w, "Accueil"))
+        self.assertEqual(w.findChild(Banner).total, "0,00 $")
+        self.assertFalse(w.findChildren(Diagram))
+        click(find(w, "Voir les mouvements"))
+        self.assertEqual(len(w.journal), 3)
+
+    def test_weight_and_read_only_group(self):
+        w = self.window
+        alice = self.book.save_scope("person", "Alice")
+        bob = self.book.save_scope("person", "Bob")
+        family = self.book.save_scope("group", "Famille", [alice.id, bob.id])
+        key = self.book.save_asset(
+            alice, "metal", "2020-03-15", "3000", "USD", name="Or", quantity="20", unit="g"
+        )
+        w.select(alice, "wallet")
+        self.app.processEvents()
+        self.dialog(lambda: click(find(w, "Sortir")), OutflowForm, lambda dlg: dlg.quantity.setText("2,5"))
+        self.assertEqual(w.origins[key]["balance"]["amount"], 2625)
+        w.select(family, "wallet")
+        self.app.processEvents()
+        self.assertEqual(len(w.journal), 2)
+        self.assertFalse(
+            any(
+                b.isVisible() and b.text().strip() in ["Sortir", "Nouvelle sortie", "Nouvelle entrée"]
+                for b in w.findChildren(QPushButton)
+            )
+        )
+        self.dialog(
+            lambda: click(find(w, "Voir la fiche")),
+            QDialog,
+            lambda dlg: self.assertIn("Sortie", dlg.windowTitle()),
+        )
+        click(find(w, "Accueil"))
+        self.assertEqual(w.findChild(Banner).total, "2 625,00 $")
 
     def test_reopen_on_home(self):
         with tempfile.TemporaryDirectory() as folder:

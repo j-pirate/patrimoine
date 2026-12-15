@@ -16,11 +16,13 @@ from PyQt5.QtWidgets import (
 )
 
 from . import __version__
-from .art import MUTED, glyph, icon
+from .art import MUTED, TEAL, glyph, icon
 from .example import example
-from .forms import AssetForm, CurrencyForm, Dialog, ScopeForm, confirm, entry, inform
+from .forms import AssetForm, CurrencyForm, Dialog, OutflowForm, ScopeForm, confirm, entry, inform
 from .ledger import TITLES, money, plain, summarize
+from .movements import available, movements
 from .widgets import (
+    DANGER,
     GAP,
     MASK,
     Banner,
@@ -42,7 +44,7 @@ from .widgets import (
 
 PAGES = {
     "home": "Accueil",
-    "wallet": "Actifs",
+    "wallet": "Entrées et Sorties",
     "group": "Profils et groupes",
     "currency": "Devises",
 }
@@ -51,7 +53,7 @@ LOGO = Path(__file__).with_name("patrimoine.svg")
 
 def asset_info(item, hidden=False):
     if item["kind"] == "cash":
-        return item["currency_name"], item["code"]
+        return item["currency_name"], TITLES["cash"]
     if item["kind"] == "metal":
         amount = MASK if hidden else plain(item["quantity"])
         suffix = "s" if item["unit"] == "unité" and item["quantity"] > 1 else ""
@@ -85,6 +87,8 @@ class MainWindow(QMainWindow):
         self.page = "home"
         self.category = None
         self.hidden = False
+        self.ascending = False
+        self.direction = None
         self.term = ""
         self.setMinimumSize(820, 540)
         size = self.screen().availableGeometry()
@@ -107,6 +111,7 @@ class MainWindow(QMainWindow):
     def navigate(self, page, category=None):
         self.page = page
         self.category = category
+        self.direction = None
         self.term = ""
         self.redraw()
 
@@ -124,7 +129,7 @@ class MainWindow(QMainWindow):
             self.book.close()
             self.book = self.personal
         else:
-            self.book = example()
+            self.book = example(with_outflows=True)
         self.scope = self.book.remembered()
         self.navigate("home")
 
@@ -176,20 +181,24 @@ class MainWindow(QMainWindow):
         self.wordmark.setVisible(self.width() > 985)
         parent.addWidget(frame)
 
+    def compact_layout(self):
+        return self.height() < 790 or self.width() < 870
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if hasattr(self, "wordmark"):
             self.wordmark.setVisible(self.width() > 985)
-            if self.tight != (self.height() < 790):
+            if self.tight != self.compact_layout():
                 self.redraw(keep_scroll=True)
 
     def redraw(self, keep_scroll=False):
-        self.tight = self.height() < 790
+        self.tight = self.compact_layout()
         position = self.view.verticalScrollBar().value() if keep_scroll else 0
         self.setWindowTitle("Patrimoine" + (" · Exemple temporaire" if self.demo else ""))
         self.options = self.book.scopes()
         self.codes = self.book.currencies()
         self.items = self.book.assets(self.scope)
+        self.origins = {x["id"]: x for x in self.items}
         canvas = QWidget()
         canvas.setObjectName("canvas")
         root = layout(canvas, 0)
@@ -242,6 +251,9 @@ class MainWindow(QMainWindow):
                 lock.setPixmap(glyph("lock", MUTED, 16))
                 top.addWidget(lock)
                 top.addWidget(label("Groupe en lecture seule", 14, MUTED))
+            elif self.scope and self.page == "wallet":
+                top.addWidget(button("Nouvelle sortie", self.outflow, "minus", height=42))
+                top.addWidget(button("Nouvelle entrée", self.new_asset, "plus", "primary", height=42))
             elif self.scope:
                 top.addWidget(
                     button("Ajouter un actif", self.new_asset, "plus", "primary", height=43, size=20)
@@ -297,6 +309,16 @@ class MainWindow(QMainWindow):
     def home(self):
         summary = summarize(self.items, self.codes)
         self.content.addWidget(Banner(summary, self.codes, self.scope, self.hidden, self.tight))
+        if self.items and not summary.by_kind:
+            self.content.addWidget(Branches(1, self.tight))
+            self.empty(
+                "Toutes les entrées sont soldées",
+                "L’historique de vos opérations reste disponible.",
+                "Voir les mouvements",
+                lambda: self.navigate("wallet"),
+                "wallet",
+            )
+            return
         if not self.items:
             self.content.addWidget(Branches(1, self.tight))
             self.no_items()
@@ -338,12 +360,14 @@ class MainWindow(QMainWindow):
         if not self.items:
             self.no_items()
             return
-        controls = row()
-        self.search = entry("Rechercher un actif ou un profil", self.term)
+        controls = row(gap=9)
+        self.search = entry("Rechercher un actif, un profil ou un n°", self.term)
+        self.search.setAccessibleName("Rechercher dans les mouvements")
         self.search.addAction(icon("search", MUTED, 18), self.search.LeadingPosition)
         self.search.textChanged.connect(self.filter_items)
         controls.addWidget(self.search, 1)
         select = Combo()
+        select.setAccessibleName("Catégorie")
         select.addItem("Toutes les catégories", None)
         for key, title in TITLES.items():
             select.addItem(title, key)
@@ -351,57 +375,172 @@ class MainWindow(QMainWindow):
         select.currentIndexChanged.connect(lambda: self.filter_items(self.search.text()))
         controls.addWidget(select)
         self.filter_selector = select
+        self.direction_selector = Combo()
+        self.direction_selector.setAccessibleName("Sens du mouvement")
+        for text, value in [("Tous les mouvements", None), ("Entrées", "in"), ("Sorties", "out")]:
+            self.direction_selector.addItem(text, value)
+        self.direction_selector.setCurrentIndex(max(0, self.direction_selector.findData(self.direction)))
+        self.direction_selector.currentIndexChanged.connect(lambda: self.filter_items(self.search.text()))
+        controls.addWidget(self.direction_selector)
+        self.sort_selector = Combo()
+        self.sort_selector.setAccessibleName("Trier par date")
+        self.sort_selector.addItems(["Date décroissante", "Date croissante"])
+        self.sort_selector.setCurrentIndex(int(self.ascending))
+        self.sort_selector.currentIndexChanged.connect(self.change_order)
+        controls.addWidget(self.sort_selector)
         self.content.addLayout(controls)
-        self.content.addSpacing(17)
+        self.content.addSpacing(15)
         self.rows = []
-        blocks = layout(gap=10)
+        self.journal = movements(self.items, self.ascending)
+        blocks = layout(gap=9)
         self.content.addLayout(blocks)
-        for item in self.items:
-            kind = item["kind"]
-            name, detail = asset_info(item, self.hidden)
-            block = card()
-            bar = row(block, 12, (17, 15, 13, 15))
-            bar.addWidget(tile(kind, 40))
-            bar.addLayout(pair(name, detail), 4)
-            bar.addLayout(pair(item["owner"] if self.group else TITLES[kind], readable(item), 13), 3)
-            amount = MASK if self.hidden else money(item["amount"], self.codes[item["code"]]["symbol"])
-            amounts = pair(amount, item["code"], 16)
-            for i in range(2):
-                amounts.itemAt(i).widget().setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            bar.addLayout(amounts, 3)
-            bar.addSpacing(7)
-            if self.group:
-                bar.addWidget(
-                    button("", lambda x=item: self.show_item(x), "right", "quiet", "Voir la fiche", 34)
-                )
-            else:
-                action_icons(bar, lambda x=item: self.edit_item(x), lambda x=item: self.delete_item(x))
-            record = " ".join((name, detail, item["code"], item["owner"], TITLES[kind], readable(item)))
-            self.rows.append((block, kind, record.casefold()))
+        for item in self.journal:
+            block, record = self.movement_row(item)
+            self.rows.append((block, item["kind"], record.casefold()))
             blocks.addWidget(block)
-        self.no_match = label("Aucun actif ne correspond à cette recherche.", 15, MUTED)
+        self.no_match = label("Aucun mouvement ne correspond à cette recherche.", 15, MUTED)
         self.no_match.setAlignment(Qt.AlignCenter)
         self.content.addWidget(self.no_match)
         self.filter_items(self.term)
 
+    def change_order(self, index):
+        self.ascending = bool(index)
+        self.redraw()
+
+    def movement_row(self, item):
+        kind = item["kind"]
+        source = self.origins[item["entry_id"]]
+        debit = item["outflow_id"] is not None
+        name, detail = asset_info(item, self.hidden)
+        currency = self.codes[item["code"]]["symbol"]
+        background = card()
+        background.setProperty("direction", "out" if debit else "in")
+        bar = row(background, 10, (15, 13, 12, 13))
+        bar.addWidget(tile(kind, 38))
+        if self.group:
+            detail = f"{detail}  ·  {item['owner']}"
+        identity = pair(name, detail)
+        if not debit and item["outflows"]:
+            rest = source["balance"]
+            if available(source):
+                if kind == "cash":
+                    info = MASK if self.hidden else money(rest["amount"], currency)
+                elif kind == "property":
+                    info = "  ·  ".join(f"{n} × {t}" for t, n in rest["lots"] if n)
+                else:
+                    info = MASK if self.hidden else f"{plain(rest['quantity'])} {item['unit']}"
+                identity.addWidget(label(f"Reste  ·  {info}", 12, TEAL, True, True))
+            else:
+                identity.addWidget(label("Entrée soldée", 12, MUTED, True))
+        bar.addLayout(identity, 5)
+        direction = layout(gap=4)
+        section = pill("Sortie", DANGER, "#fdeeec") if debit else pill("Entrée")
+        direction.addWidget(section, 0, Qt.AlignLeft)
+        ref = f"N° {source['id']}"
+        direction.addWidget(label(f"Entrée n° {source['id']}" if debit else ref, 12, MUTED))
+        bar.addLayout(direction, 2)
+        bar.addLayout(pair(readable(item), item["code"], 14), 2)
+        amount = MASK if self.hidden else ("−" if debit else "+") + money(item["amount"], currency)
+        price = label(amount, 16, DANGER if debit else TEAL, True, True)
+        price.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        bar.addWidget(price, 3)
+        bar.addSpacing(2)
+        if self.group:
+            bar.addWidget(button("", lambda: self.show_item(item), "right", "quiet", "Voir la fiche", 34))
+        else:
+            if debit:
+                origin_button = button(
+                    "Origine",
+                    lambda: self.show_item(source),
+                    "back",
+                    "quiet",
+                    "Voir l’entrée d’origine",
+                    34,
+                    16,
+                )
+                origin_button.setFixedWidth(88)
+                bar.addWidget(origin_button)
+                action_icons(bar, lambda: self.outflow(source, item), lambda: self.remove_outflow(item))
+            else:
+                withdraw = button(
+                    "Sortir", lambda: self.outflow(source), "minus", "link", height=34, size=16
+                )
+                withdraw.setFixedWidth(88)
+                withdraw.setEnabled(available(source))
+                withdraw.setToolTip("Enregistrer une sortie" if available(source) else "Solde épuisé")
+                bar.addWidget(withdraw)
+                action_icons(bar, lambda: self.edit_item(source), lambda: self.delete_item(source))
+        record = " ".join((name, detail, item["code"], item["owner"], TITLES[kind], readable(item), ref))
+        return background, record
+
     def filter_items(self, term):
         self.term = term
         self.category = self.filter_selector.currentData()
+        self.direction = self.direction_selector.currentData()
         found = False
         for block, kind, record in self.rows:
-            show = (not self.category or kind == self.category) and term.strip().casefold() in record
+            show = (
+                (not self.category or kind == self.category)
+                and (not self.direction or self.direction == block.property("direction"))
+                and term.strip().casefold() in record
+            )
             block.setVisible(show)
             found |= show
         self.no_match.setVisible(not found)
 
     def show_item(self, item):
-        dlg = Dialog(self, "Fiche de l’actif", "Fermer")
+        source = self.origins[item.get("entry_id", item["id"])]
+        debit = item.get("outflow_id") is not None
+        title = f"Sortie liée à l’entrée n° {source['id']}" if debit else f"Entrée n° {source['id']}"
+        dlg = Dialog(self, title, "Fermer")
         dlg.body.addLayout(pair(*asset_info(item, self.hidden)))
         dlg.body.addLayout(pair(TITLES[item["kind"]], f"{item['owner']}  ·  {readable(item)}"))
-        value = MASK if self.hidden else money(item["amount"], self.codes[item["code"]]["symbol"])
-        dlg.body.addLayout(pair(value, f"{item['code']}  ·  Groupe en lecture seule"))
+        symbol = self.codes[item["code"]]["symbol"]
+        value = MASK if self.hidden else ("−" if debit else "+") + money(item["amount"], symbol)
+        dlg.body.addLayout(pair(value, f"Entrée du {readable(source)}  ·  {item['code']}"))
+        balance = source["balance"]
+        rest = MASK if self.hidden else money(balance["amount"], symbol)
+        dlg.body.addWidget(line())
+        dlg.body.addWidget(label(f"Solde de l’entrée  ·  {rest}", 14, TEAL, True, True))
+        if source["kind"] != "cash" and available(source):
+            pos = dict(source, **balance)
+            pos["lots"] = [(name, n) for name, n in pos["lots"] if n]
+            dlg.body.addWidget(label(asset_info(pos, self.hidden)[1], 13, MUTED, wrap=True))
         dlg.cancel.hide()
         dlg.exec_()
+
+    def outflow(self, source=None, current=None):
+        if self.group or not self.scope:
+            return
+        entries = [source] if source else [item for item in self.items if available(item)]
+        if not entries:
+            inform(
+                self,
+                "Aucune entrée disponible",
+                "Ajoutez une entrée ou corrigez une sortie pour libérer un solde.",
+            )
+            return
+        form = OutflowForm(self, self.book, self.scope, entries, current)
+        if form.exec_():
+            if self.direction == "in":
+                self.direction = None
+            if self.category and self.category != form.item["kind"]:
+                self.category = None
+            if not current:
+                self.term = ""
+            self.redraw(keep_scroll=bool(current))
+
+    def remove_outflow(self, item):
+        name = asset_info(item)[0]
+        if confirm(
+            self,
+            "Supprimer cette sortie ?",
+            f"La sortie du {readable(item)} pour « {name} » sera annulée. "
+            f"Le disponible de l’entrée n° {item['entry_id']} sera rétabli.",
+            "Supprimer",
+            lambda: self.book.delete_outflow(self.scope, item["entry_id"], item["outflow_id"]),
+        ):
+            self.redraw(keep_scroll=True)
 
     def new_asset(self):
         if self.page not in ("wallet", "home"):
@@ -420,6 +559,8 @@ class MainWindow(QMainWindow):
         saved = form.exec_()
         if saved:
             self.term = ""
+            if self.direction == "out":
+                self.direction = None
             if self.category:
                 self.category = form.kind
         if saved or self.book.currencies() != self.codes:
@@ -427,9 +568,16 @@ class MainWindow(QMainWindow):
 
     def delete_item(self, item):
         name = asset_info(item)[0]
+        if item["outflows"]:
+            inform(
+                self,
+                "Entrée liée à des sorties",
+                "Supprimez d’abord les sorties liées pour effacer cette entrée. Pour retirer des biens ou une somme, utilisez « Sortir ».",
+            )
+            return
         if confirm(
             self,
-            "Supprimer cet actif ?",
+            "Supprimer cette entrée ?",
             f"« {name} » sera retiré du patrimoine de {self.scope.name}.",
             "Supprimer",
             lambda: self.book.delete_asset(self.scope, item["id"]),
@@ -559,8 +707,15 @@ class MainWindow(QMainWindow):
         )
         dlg.body.addLayout(
             pair(
+                "Entrées et Sorties",
+                "Cliquez sur Sortir à côté d’une entrée. Choisissez la date et la quantité ou le montant à retirer. "
+                "Les sorties sont limitées au disponible de cette entrée. Utilisez le tri par date pour parcourir le journal.",
+            )
+        )
+        dlg.body.addLayout(
+            pair(
                 "Calcul en dollars US",
-                "Les achats comptent une fois à leur prix total. Les montants en numéraire s’additionnent. "
+                "Les sorties réduisent le patrimoine au coût d’achat. "
                 "Saisissez les taux manuellement dans Devises.",
             )
         )

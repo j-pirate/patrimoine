@@ -8,5 +8,5 @@ Homepage: https://github.com/j-pirate/patrimoine
 Depends: python3 (>= 3.10), python3-pyqt5 (>= 5.15), python3-pyqt5.qtsvg, qttranslations5-l10n, fonts-open-sans
 Installed-Size: {size}
 Description: Gestion de patrimoine individuelle et familiale
- Synthèse par devise, conversion manuelle en dollars US et répartition
+ Suivi des entrées et sorties datées, conversion en dollars US et répartition
  par catégorie. Les données sont enregistrées localement avec SQLite.

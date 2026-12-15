@@ -14,8 +14,9 @@ from PyQt5.QtWidgets import (
 )
 
 from .art import MUTED, TEAL, glyph, icon
-from .ledger import TITLES, UNITS, plain
-from .widgets import DANGER, Combo, button, label, layout, row, scroll
+from .ledger import TITLES, UNITS, money, plain, prepare_outflow
+from .movements import mixed, remaining
+from .widgets import DANGER, Combo, button, label, layout, line, row, scroll
 
 
 def entry(hint="", text=""):
@@ -245,8 +246,8 @@ class AssetForm(Dialog):
     def __init__(self, parent, book, scope, current=None, kind="cash"):
         super().__init__(
             parent,
-            "Modifier l’actif" if current else "Ajouter un actif",
-            "Enregistrer" if current else "Ajouter l’actif",
+            "Modifier l’entrée" if current else "Nouvelle entrée",
+            "Enregistrer" if current else "Ajouter l’entrée",
             width=632,
         )
         self.book, self.scope, self.current = book, scope, current
@@ -275,7 +276,8 @@ class AssetForm(Dialog):
         top = row()
         top.addWidget(label("Composition de l’achat", 13, bold=True))
         top.addStretch()
-        top.addWidget(button("Ajouter un type", self.add_type, "plus", "link", height=29))
+        self.add_lot = button("Ajouter un type", self.add_type, "plus", "link", height=29)
+        top.addWidget(self.add_lot)
         types.addLayout(top)
         self.lots = []
         self.rows = layout(gap=6)
@@ -301,6 +303,7 @@ class AssetForm(Dialog):
         self.day.setCalendarPopup(True)
         self.day.setDisplayFormat("dd/MM/yyyy")
         self.day.setDate(QDate.fromString(current["day"], Qt.ISODate) if current else QDate.currentDate())
+        self.day.setKeyboardTracking(False)
         self.day.setAccessibleName("Date")
         self.money = entry("0,00", plain(current["amount"]) if current else "")
         self.currency = Combo()
@@ -319,13 +322,25 @@ class AssetForm(Dialog):
         cost.addLayout(prices, 5)
         currencies = row(gap=5)
         currencies.addWidget(self.currency, 1)
-        currencies.addWidget(button("", self.add_currency, "plus", "", "Ajouter une devise", height=39))
+        self.add_code = button("", self.add_currency, "plus", "", "Ajouter une devise", height=39)
+        currencies.addWidget(self.add_code)
         cost.addLayout(field("Devise", currencies), 4)
         self.body.addLayout(cost)
         self.hint = label("", 13, MUTED, wrap=True)
         self.body.addWidget(self.hint)
         self.set_kind(self.kind)
-        (self.money if self.kind == "cash" else self.name).setFocus()
+        if current and current["outflows"]:
+            for key, choice in self.choices.items():
+                choice.setEnabled(key == self.kind)
+            for widget in [self.name, self.country, self.unit, self.currency, self.add_code, self.add_lot]:
+                widget.setEnabled(False)
+            for _, _, type_name, remove in self.lots:
+                type_name.setEnabled(False)
+                remove.setEnabled(False)
+            self.day.setMaximumDate(QDate.fromString(current["outflows"][0]["day"], Qt.ISODate))
+            self.money.setFocus()
+        else:
+            (self.money if self.kind == "cash" else self.name).setFocus()
 
     def load_codes(self, chosen):
         self.currency.clear()
@@ -393,11 +408,15 @@ class AssetForm(Dialog):
         self.money.setAccessibleName(self.amount_caption.text())
         self.hint.setText(
             {
-                "cash": "Chaque saisie s’ajoute au patrimoine. Pour actualiser un solde, modifiez sa fiche.",
+                "cash": "Pour déduire une somme, utilisez « Sortir » sur l’entrée d’origine.",
                 "metal": "Indiquez le prix payé pour l’ensemble de la quantité saisie.",
                 "property": "Tous les biens de cet achat restent sur une seule fiche, avec un prix global.",
             }[kind]
         )
+        if self.current and self.current["outflows"]:
+            self.hint.setText(
+                "Des sorties sont liées à cette entrée. Sa date et ses valeurs restent modifiables si elles couvrent ces sorties."
+            )
         if self.isVisible():
             self.fit()
 
@@ -415,3 +434,164 @@ class AssetForm(Dialog):
             lots=[(t.currentText(), n.value()) for _, n, t, _ in self.lots],
             key=self.current["id"] if self.current else None,
         )
+
+
+class OutflowForm(Dialog):
+    """Une sortie ne peut emprunter ses caractéristiques qu’à sa propre entrée."""
+
+    def __init__(self, parent, book, scope, entries, current=None):
+        super().__init__(
+            parent,
+            "Modifier la sortie" if current else "Nouvelle sortie",
+            "Enregistrer" if current else "Enregistrer la sortie",
+            width=574,
+        )
+        self.book, self.scope = book, scope
+        self.entries, self.current = entries, current
+        self.key = current["outflow_id"] if current else None
+        self.symbols = book.currencies()
+        self.source = Combo()
+        self.source.setMinimumContentsLength(12)
+        self.source.setSizeAdjustPolicy(Combo.AdjustToMinimumContentsLengthWithIcon)
+        for item in entries:
+            name = item["name"] or item["currency_name"]
+            place = f" · {item['country']}" if item["country"] else ""
+            day = QDate.fromString(item["day"], Qt.ISODate).toString("dd/MM/yyyy")
+            text = f"N° {item['id']}  ·  {name}{place}  ·  {day}  ·  {item['code']}"
+            self.source.addItem(text, item["id"])
+            self.source.setItemData(self.source.count() - 1, text, Qt.ToolTipRole)
+        self.body.addLayout(field("Entrée d’origine", self.source))
+        self.source.setEnabled(len(entries) > 1 and not current)
+        self.source.setToolTip(self.source.currentText())
+        self.panel = None
+        self.source.currentIndexChanged.connect(self.choose)
+        self.choose(0)
+
+    def choose(self, index):
+        if self.panel is not None:
+            self.body.removeWidget(self.panel)
+            self.panel.hide()
+            self.panel.deleteLater()
+        self.error.hide()
+        self.item = self.entries[index]
+        self.source.setToolTip(self.source.currentText())
+        self.symbol = self.symbols[self.item["code"]]["symbol"]
+        self.limit = remaining(self.item, self.key)
+        kind = self.item["kind"]
+        self.panel = QWidget()
+        self.body.addWidget(self.panel)
+        body = layout(self.panel, 11)
+        header = row()
+        header.addWidget(
+            label(f"Disponible  ·  {money(self.limit['amount'], self.symbol)}", 14, TEAL, True, True), 1
+        )
+        header.addWidget(button("Tout retirer", self.fill, role="link", height=30))
+        body.addLayout(header)
+        body.addWidget(line())
+        group = row()
+        self.day = DayInput()
+        self.day.setDisplayFormat("dd/MM/yyyy")
+        self.day.setCalendarPopup(True)
+        self.day.setMinimumDate(QDate.fromString(self.item["day"], Qt.ISODate))
+        self.day.setKeyboardTracking(False)
+        self.day.setDate(
+            QDate.fromString(self.current["day"], Qt.ISODate) if self.current else QDate.currentDate()
+        )
+        self.day.setMinimumWidth(150)
+        group.addLayout(field("Date de sortie", self.day), 2)
+        self.money = entry("0,00")
+        self.quantity = entry("0")
+        self.counts = {}
+        self.manual = None
+        if kind == "cash":
+            group.addLayout(field(f"Montant à retirer ({self.item['code']})", self.money), 3)
+            if self.current:
+                self.money.setText(plain(self.current["amount"]))
+        elif kind == "metal":
+            unit = self.item["unit"]
+            group.addLayout(field(f"Quantité à retirer ({unit})", self.quantity), 3)
+            if self.current:
+                self.quantity.setText(plain(self.current["quantity"]))
+        else:
+            group.addStretch(3)
+        body.addLayout(group)
+        if kind == "property":
+            initial = dict(self.current["lots"]) if self.current else {}
+            for name, count in self.limit["lots"]:
+                bar = row()
+                bar.addWidget(label(name, 14, bold=True, wrap=True), 1)
+                spin = CountInput()
+                spin.setAccessibleName(f"Nombre à retirer · {name}")
+                spin.setRange(0, count)
+                spin.setValue(initial.get(name, 0))
+                spin.setEnabled(count > 0)
+                spin.setFixedWidth(108)
+                self.counts[name] = spin
+                bar.addWidget(spin)
+                bar.addWidget(label(f"sur {count}", 13, MUTED))
+                body.addLayout(bar)
+            if mixed(self.item):
+                self.manual = QWidget()
+                layout(self.manual).addLayout(
+                    field(f"Part du prix d’achat à retirer ({self.item['code']})", self.money)
+                )
+                body.addWidget(self.manual)
+                if self.current:
+                    self.money.setText(plain(self.current["amount"]))
+                note = "Pour un retrait partiel, indiquez le coût des biens retirés. Le dernier retrait solde le lot."
+            else:
+                note = "La valeur retirée est proportionnelle au nombre de biens."
+        elif kind == "metal":
+            note = f"Quantité disponible  ·  {plain(self.limit['quantity'])} {unit}. Le calcul utilise le prix d’achat."
+        else:
+            note = "Saisissez le montant sans signe. Il sera déduit de cette entrée."
+        body.addWidget(label(note, 13, MUTED, wrap=True))
+        self.preview = label("", 15, DANGER, True, True)
+        body.addWidget(self.preview)
+        self.money.textChanged.connect(self.refresh)
+        self.quantity.textChanged.connect(self.refresh)
+        self.day.dateChanged.connect(self.refresh)
+        for spin in self.counts.values():
+            spin.valueChanged.connect(self.refresh)
+        self.panel.show()
+        self.refresh()
+        self.fit()
+        if kind == "cash":
+            self.money.setFocus()
+        elif kind == "metal":
+            self.quantity.setFocus()
+
+    def fill(self):
+        if self.item["kind"] == "cash":
+            self.money.setText(plain(self.limit["amount"]))
+        elif self.item["kind"] == "metal":
+            self.quantity.setText(plain(self.limit["quantity"]))
+        else:
+            for spin in self.counts.values():
+                spin.setValue(spin.maximum())
+
+    def fields(self):
+        return dict(
+            day=self.day.date().toString(Qt.ISODate),
+            amount=self.money.text(),
+            quantity=self.quantity.text(),
+            lots=[(name, s.value()) for name, s in self.counts.items() if s.value()],
+            key=self.key,
+        )
+
+    def refresh(self):
+        if self.manual is not None:
+            full = all(s.value() == s.maximum() for s in self.counts.values())
+            self.manual.setVisible(not full)
+        self.error.hide()
+        try:
+            out = prepare_outflow(self.item, **self.fields())
+        except ValueError:
+            self.preview.setText("Valeur retirée  ·  —")
+        else:
+            self.preview.setText(f"Valeur retirée  ·  −{money(out['amount'], self.symbol)}")
+        if self.isVisible():
+            self.fit()
+
+    def commit(self):
+        return self.book.save_outflow(self.scope, self.item["id"], **self.fields())
