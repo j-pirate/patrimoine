@@ -733,7 +733,7 @@ class MainWindow(QMainWindow):
         dlg.cancel.hide()
         dlg.body.addLayout(
             pair(
-                f"Patrimoine  ·  {__version__}  ·  révision 1",
+                f"Patrimoine  ·  {__version__}",
                 "Sélectionnez un profil sur l’accueil. Cliquez sur un diagramme pour afficher ses actifs. "
                 "Les groupes combinent les montants en lecture seule.",
             )

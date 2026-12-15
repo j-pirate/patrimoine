@@ -2,9 +2,11 @@
 
 Application de bureau en français pour suivre un patrimoine individuel ou familial sur **Pop!_OS 22.04 LTS x86_64**. Elle fonctionne hors ligne et enregistre les données sur cet ordinateur.
 
-## Installation de la 0.1.1 · révision 1 du 15 décembre 2026
+## Installation de la 0.1.2 du 15 décembre 2026
 
-[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.1-1/patrimoine_0.1.1-1_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v0.1.1-1) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.1-1/SHA256SUMS)
+[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.2/patrimoine_0.1.2_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v0.1.2) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.2/SHA256SUMS)
+
+La 0.1.2 reprend la version 0.1.1-1 sous son nouveau numéro. Les deux utilisent la même base.
 
 **Depuis la 0.1.0 ou la 0.1.1**, utilisez **? → Sauvegarder la base**, fermez toutes les fenêtres de Patrimoine et installez ce paquet par-dessus. Gardez cette sauvegarde pour tout retour à une version précédente.
 
@@ -13,7 +15,7 @@ Au premier lancement, chaque profil reçoit ses propres numéros d’entrée. L�
 Ouvrez le fichier avec l’installateur de Pop!_OS ou exécutez cette commande depuis le dossier du téléchargement.
 
 ```sh
-sudo apt install ./patrimoine_0.1.1-1_all.deb
+sudo apt install ./patrimoine_0.1.2_all.deb
 ```
 
 Le suffixe `all` désigne un paquet indépendant de l’architecture. APT installe les bibliothèques adaptées à votre machine. Si vous avez aussi téléchargé `SHA256SUMS`, vérifiez le paquet avec `sha256sum -c SHA256SUMS` avant l’installation.
