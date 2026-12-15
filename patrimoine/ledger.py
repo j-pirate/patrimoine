@@ -5,9 +5,11 @@ import os
 import re
 import sqlite3
 from collections import defaultdict
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, localcontext
+from itertools import zip_longest
 from pathlib import Path
 
 from .movements import available, mixed, reconcile, reconcile_portfolio, remaining
@@ -20,6 +22,27 @@ TITLES = {
 UNITS = ("g", "kg", "unité")
 ZERO = Decimal(0)
 CENT = Decimal("0.01")
+SCHEMA_VERSION = 4
+TABLES = ("person", "household", "member", "currency", "asset", "outflow", "preference", "counter",
+          "sqlite_sequence")
+
+
+def check_integrity(db):
+    if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+        raise ValueError("La base SQLite est endommagée.")
+    if db.execute("PRAGMA foreign_key_check").fetchone():
+        raise ValueError("Des données liées sont manquantes.")
+
+
+def check_copy(source, target):
+    """Comparer toutes les colonnes, y compris les compteurs SQLite, sans charger toute la base."""
+    check_integrity(target)
+    if target.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+        raise ValueError("La version de la copie est incorrecte.")
+    for table in TABLES:
+        sql = f'SELECT * FROM "{table}" ORDER BY rowid'
+        if any(a != b for a, b in zip_longest(source.execute(sql), target.execute(sql))):
+            raise ValueError(f"Copie incomplète dans la table {table}.")
 
 
 def data_path():
@@ -210,9 +233,9 @@ class Ledger:
             with self.db:
                 self.db.executescript(SCHEMA)
                 version = self.db.execute("PRAGMA user_version").fetchone()[0]
-                if version > 4:
+                if version > SCHEMA_VERSION:
                     raise ValueError("Cette base nécessite une version plus récente de Patrimoine.")
-                if version < 4:
+                if version < SCHEMA_VERSION:
                     self._upgrade(version)
         except Exception:
             self.db.close()
@@ -227,11 +250,16 @@ class Ledger:
             self.db.execute("ALTER TABLE asset ADD COLUMN sequence INTEGER")
             self.db.execute("UPDATE asset SET sequence=id")
         self.db.execute("CREATE UNIQUE INDEX IF NOT EXISTS by_person ON asset(person,sequence)")
-        self.db.execute("""INSERT OR IGNORE INTO counter(person,last_number)
-                           SELECT person,max(sequence) FROM asset GROUP BY person""")
         if "description" not in {r["name"] for r in self.db.execute("PRAGMA table_info(outflow)")}:
             self.db.execute("ALTER TABLE outflow ADD COLUMN description TEXT NOT NULL DEFAULT ''")
         self.db.execute("ALTER TABLE outflow ADD COLUMN sequence INTEGER")
+        self.complete_history(version)
+        self.db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+
+    def complete_history(self, version):
+        """Compléter les anciennes données avec les mêmes règles à l’ouverture et à l’import."""
+        self.db.execute("""INSERT OR IGNORE INTO counter(person,last_number)
+                           SELECT person,max(sequence) FROM asset GROUP BY person""")
         # Avant la 0.1.3, aucun ordre commun aux deux sens n’était enregistré.
         # À date égale, les anciennes entrées précèdent les anciennes sorties.
         old = self.db.execute(
@@ -245,7 +273,6 @@ class Ledger:
             for profile in self.scopes():
                 if profile.kind == "person":
                     self._sync_cash(profile)
-        self.db.execute("PRAGMA user_version=4")
 
     def _next_sequence(self, owner):
         """Ordre de saisie interne et immuable, utilisé uniquement pour départager les dates égales."""
@@ -260,14 +287,20 @@ class Ledger:
         self.db.close()
 
     def backup(self, path):
+        """Créer une copie privée et la rouvrir pour contrôler son contenu avant d’annoncer le succès."""
+        if self.db.in_transaction:
+            raise ValueError("Terminez l’opération en cours avant de sauvegarder.")
         target = Path(path)
         target.touch(mode=0o600, exist_ok=False)
         try:
-            copy = sqlite3.connect(target)
-            try:
-                self.db.backup(copy)
-            finally:
-                copy.close()
+            with self.db:
+                self.db.execute("BEGIN")
+                self.db.execute("SELECT count(*) FROM person").fetchone()  # Figer la vue des données.
+                with closing(sqlite3.connect(target)) as copy:
+                    self.db.backup(copy)
+                with closing(sqlite3.connect(target.resolve().as_uri() + "?mode=ro", uri=True)) as copy:
+                    copy.row_factory = sqlite3.Row
+                    check_copy(self.db, copy)
         except Exception:
             target.unlink(missing_ok=True)
             raise

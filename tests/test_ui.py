@@ -4,17 +4,19 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt5.QtCore import QDate, QEvent, Qt, QTimer
 from PyQt5.QtGui import QMouseEvent, QPalette
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication, QDialog, QLabel, QPushButton
+from PyQt5.QtWidgets import QApplication, QCheckBox, QDialog, QLabel, QPushButton
 
 from patrimoine.__main__ import application
 from patrimoine.forms import AssetForm, CurrencyForm, OutflowForm, ScopeForm
 from patrimoine.ledger import Ledger, summarize
+from patrimoine.transfer import read_backup
 from patrimoine.widgets import MASK, Banner, Diagram, Selector
 from patrimoine.window import MainWindow
 
@@ -499,6 +501,77 @@ class Workflow(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual(w.journal[-1]["number"], 12)
         self.assertFalse(w.rows[-1][0].visibleRegion().isEmpty())
+
+    def test_export_from_filtered_private_view_and_import(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            book = Ledger(root / "active.sqlite3")
+            alice = book.save_scope("person", "Alice")
+            bob = book.save_scope("person", "Bob")
+            book.save_asset(alice, "cash", "2026-03-04", "40.50", "USD", name="Salaire")
+            book.save_asset(bob, "cash", "2026-03-05", "77", "USD", name="Prime")
+            w = MainWindow(book)
+            w.show()
+            self.addCleanup(w.close)
+            w.select(alice, "wallet")
+            w.search.setText("introuvable")
+            w.toggle_mask()
+            self.app.processEvents()
+            saved = root / "export.sqlite3"
+
+            def export():
+                dialog = self.app.activeModalWidget()
+                if dialog.findChild(QCheckBox).isChecked():
+                    click(find(dialog, "Exporter les données"))
+                else:
+                    dialog.reject()
+
+            with patch("patrimoine.window.QFileDialog.getSaveFileName", return_value=(str(root / "export"), "")), \
+                    patch("patrimoine.window.inform") as info:
+                QTimer.singleShot(0, export)
+                w.help()
+                self.assertEqual(info.call_args.args[1], "Export terminé")
+            self.assertTrue(saved.with_suffix(".ods").is_file())
+            book.save_scope("person", "Après l’export")
+            with patch("patrimoine.window.QFileDialog.getOpenFileName", return_value=(str(saved), "")), \
+                    patch("patrimoine.window.inform") as info:
+                QTimer.singleShot(0, lambda: self.app.activeModalWidget().reject())
+                w.import_backup()
+                self.assertEqual(len(book.scopes()), 3)
+                self.assertFalse((root / "sauvegardes").exists())
+                self.dialog(w.import_backup, QDialog,
+                            lambda dlg: self.assertEqual(dlg.submit.text(), "Remplacer les données"))
+                self.assertEqual(info.call_args.args[1], "Import terminé")
+            self.assertEqual(w.page, "home")
+            self.assertEqual(w.scope, alice)
+            self.assertTrue(w.hidden)
+            self.assertEqual(book.scopes(), [alice, bob])
+            self.assertEqual(book.assets(bob)[0]["name"], "Prime")
+            self.assertEqual(book.assets(alice)[0]["day"], "2026-03-04")
+            safe = list((root / "sauvegardes").glob("*.sqlite3"))
+            self.assertEqual(len(safe), 1)
+            old = read_backup(safe[0])
+            self.assertEqual(len(old.scopes()), 3)
+            old.close()
+            w.close()
+
+    def test_sheet_failure_keeps_native_backup_and_demo_never_restores(self):
+        w = self.window
+        w.toggle_demo()
+        with tempfile.TemporaryDirectory() as directory:
+            export = Path(directory) / "exemple.sqlite3"
+            with patch("patrimoine.window.QFileDialog.getSaveFileName", return_value=(str(export), "")), \
+                    patch("patrimoine.window.write_ods", side_effect=OSError("disque plein")), \
+                    patch("patrimoine.window.inform") as info:
+                w.backup()
+                self.assertEqual(info.call_args.args[1], "Sauvegarde créée sans tableur")
+            copy = read_backup(export)
+            self.assertEqual(copy.scopes(), w.book.scopes())
+            copy.close()
+            with patch("patrimoine.window.QFileDialog.getOpenFileName") as choose:
+                w.import_backup()
+                choose.assert_not_called()
+            self.assertEqual(self.book.scopes(), [])
 
     def test_reopen_on_home(self):
         with tempfile.TemporaryDirectory() as folder:

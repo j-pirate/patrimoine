@@ -2,12 +2,15 @@
 
 import re
 import sqlite3
+from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
+from zipfile import BadZipFile
 
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QIcon, QKeySequence
 from PyQt5.QtWidgets import (
+    QCheckBox,
     QFileDialog,
     QFrame,
     QLabel,
@@ -22,6 +25,8 @@ from .example import example
 from .forms import AssetForm, CurrencyForm, Dialog, OutflowForm, ScopeForm, confirm, entry, inform
 from .ledger import TITLES, money, plain, summarize
 from .movements import available, movements
+from .spreadsheet import write_ods
+from .transfer import counts, read_backup, restore, revision
 from .widgets import (
     DANGER,
     GAP,
@@ -64,6 +69,14 @@ def asset_info(item, hidden=False):
         return item["name"], f"{amount} {item['unit']}{suffix}"
     types = "  ·  ".join(f"{n} × {t}" for t, n in item["lots"])
     return item["name"], f"{types}  ·  {item['country']}"
+
+
+def count_text(book):
+    values = counts(book)
+    words = ("profil", "groupe", "entrée", "sortie", "devise")
+    return "  ·  ".join(
+        f"{n} {word}{'s' if n > 1 else ''}" for n, word in zip(values, words, strict=True)
+    )
 
 
 def readable(item):
@@ -767,8 +780,29 @@ class MainWindow(QMainWindow):
             self.redraw(keep_scroll=True)
 
     def help(self):
-        dlg = Dialog(self, "Aide et sauvegarde", "Fermer", width=555)
+        dlg = Dialog(self, "Aide et sauvegarde", "Fermer", width=606)
         dlg.cancel.hide()
+        title = "Données de l’exemple uniquement" if self.demo else "Tous les profils et groupes"
+        dlg.body.addWidget(label(title, 16, bold=True))
+        dlg.body.addWidget(label(count_text(self.book), 13, TEAL, True, True))
+        dlg.body.addWidget(label(
+            "Le fichier .sqlite3 permet de tout restaurer. Les exports contiennent les montants "
+            "même masqués à l’écran. Ils ne sont pas chiffrés.", 13, MUTED, wrap=True,
+        ))
+        sheet = QCheckBox("Créer aussi un tableur LibreOffice (.ods) pour consultation")
+        sheet.setChecked(True)
+        dlg.body.addWidget(sheet)
+        actions = row()
+        actions.addWidget(button("Exporter les données", lambda: dlg.done(3), "save", "primary",
+                                 "Sauvegarder la base"), 1)
+        if not self.demo:
+            actions.addWidget(button("Importer une sauvegarde", lambda: dlg.done(4), "restore"), 1)
+        dlg.body.addLayout(actions)
+        if not self.demo:
+            path = label(self.book.path, 12, MUTED, wrap=True)
+            path.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            dlg.body.addWidget(path)
+        dlg.body.addWidget(line())
         dlg.body.addLayout(
             pair(
                 f"Patrimoine  ·  {__version__}",
@@ -803,12 +837,6 @@ class MainWindow(QMainWindow):
             dlg.body.addLayout(
                 pair("Exemple temporaire", "Les changements de cet exemple sont perdus en le quittant.")
             )
-        else:
-            path = label(self.book.path, 13, MUTED, wrap=True)
-            path.setTextInteractionFlags(Qt.TextSelectableByMouse)
-            dlg.body.addWidget(label("Données locales sans chiffrement", 15, bold=True))
-            dlg.body.addWidget(path)
-            dlg.body.addWidget(button("Sauvegarder la base", self.backup, "save"))
         demo = button(
             "Quitter l’exemple" if self.demo else "Découvrir un exemple temporaire",
             lambda: dlg.done(2),
@@ -816,30 +844,84 @@ class MainWindow(QMainWindow):
             "link",
         )
         dlg.body.addWidget(demo)
-        if dlg.exec_() == 2:
+        result = dlg.exec_()
+        if result == 2:
             self.toggle_demo()
+        elif result == 3:
+            self.backup(sheet.isChecked())
+        elif result == 4:
+            self.import_backup()
 
-    def backup(self):
-        name = "patrimoine-" + datetime.now().strftime("%Y%m%d-%H%M%S") + ".sqlite3"
-        path, _ = QFileDialog.getSaveFileName(
-            self,
-            "Sauvegarder dans un nouveau fichier",
-            str(Path.home() / name),
-            "Base SQLite (*.sqlite3)",
-            options=QFileDialog.DontConfirmOverwrite,
+    def backup(self, with_sheet=True):
+        prefix = "patrimoine-exemple-" if self.demo else "patrimoine-"
+        name = prefix + datetime.now().strftime("%Y%m%d-%H%M%S") + ".sqlite3"
+        filename, _ = QFileDialog.getSaveFileName(
+            self, "Exporter dans un nouveau fichier", str(Path.home() / name),
+            "Sauvegarde Patrimoine (*.sqlite3)", options=QFileDialog.DontConfirmOverwrite,
         )
-        if not path:
+        if not filename:
             return
+        path = Path(filename)
+        if path.suffix.lower() == ".ods":
+            path = path.with_suffix(".sqlite3")
+        elif path.suffix.lower() != ".sqlite3":
+            path = Path(filename + ".sqlite3")
+        sheet = path.with_suffix(".ods")
         try:
+            if with_sheet and sheet.exists():
+                raise FileExistsError
             self.book.backup(path)
         except FileExistsError:
-            inform(
-                self, "Nom déjà utilisé", "Choisissez un nouveau nom pour conserver le fichier existant."
-            )
-        except (OSError, sqlite3.Error) as exc:
+            inform(self, "Nom déjà utilisé", "Choisissez un autre nom pour conserver les fichiers existants.")
+            return
+        except (OSError, sqlite3.Error, ValueError) as exc:
             inform(self, "Échec de la sauvegarde", str(exc))
-        else:
-            inform(self, "Sauvegarde terminée", path)
+            return
+        message = f"Sauvegarde complète vérifiée\n{path}"
+        if with_sheet:
+            try:
+                # Empêcher tout écart entre les deux exports si une autre fenêtre modifie la base.
+                with closing(read_backup(path)) as copy:
+                    write_ods(copy, sheet)
+            except (OSError, sqlite3.Error, ValueError, BadZipFile) as exc:
+                inform(self, "Sauvegarde créée sans tableur", f"{message}\n\nÉchec du tableur\n{exc}")
+                return
+            message += f"\n\nTableur de consultation\n{sheet}"
+        inform(self, "Export terminé", message)
+
+    def import_backup(self):
+        if self.demo:
+            return
+        filename, _ = QFileDialog.getOpenFileName(
+            self, "Importer une sauvegarde", str(Path.home()),
+            "Sauvegarde Patrimoine (*.sqlite3 *.db *.sqlite);;Tous les fichiers (*)",
+        )
+        if not filename:
+            return
+        expected = revision(self.book)
+        try:
+            staged = read_backup(filename, self.book)
+        except (OSError, ValueError) as exc:
+            inform(self, "Import impossible", f"{exc}\n\nLes données actuelles sont conservées.")
+            return
+        with closing(staged):
+            dlg = Dialog(self, "Restaurer la sauvegarde ?", "Remplacer les données", width=590, role="danger")
+            dlg.body.addLayout(pair("Données actuelles", count_text(self.book)))
+            dlg.body.addWidget(line())
+            dlg.body.addLayout(pair("Sauvegarde à importer", str(filename)))
+            dlg.body.addWidget(label(count_text(staged), 13, TEAL, True, True))
+            dlg.body.addWidget(label(
+                "L’import remplace toute la base actuelle, sans fusion. L’application créera "
+                "d’abord une copie de sécurité pour vous permettre de revenir en arrière.", 14, DANGER, wrap=True,
+            ))
+            dlg.commit = lambda: restore(self.book, staged, expected)
+            dlg.cancel.setFocus()
+            if not dlg.exec_():
+                return
+        self.scope = self.book.remembered()
+        self.ascending = True
+        self.navigate("home")
+        inform(self, "Import terminé", f"{count_text(self.book)}\n\nCopie de sécurité\n{dlg.result_value}")
 
     def closeEvent(self, event):
         if self.demo:

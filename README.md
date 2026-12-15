@@ -2,18 +2,18 @@
 
 Application de bureau en français pour suivre un patrimoine individuel ou familial sur **Pop!_OS 22.04 LTS x86_64**. Elle fonctionne hors ligne et enregistre les données sur cet ordinateur.
 
-## Installation de la 0.1.3 du 15 décembre 2026
+## Installation de la 0.1.4 du 15 décembre 2026
 
-[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.3/patrimoine_0.1.3_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v0.1.3) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.3/SHA256SUMS)
+[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.4/patrimoine_0.1.4_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v0.1.4) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.4/SHA256SUMS)
 
-**Mise à jour.** Utilisez **? → Sauvegarder la base**, fermez toutes les fenêtres de Patrimoine et installez ce paquet directement, y compris depuis la 0.1.1-1 (renommée 0.1.2). Gardez la sauvegarde pour tout retour à une version précédente.
+Avant la mise à jour, sauvegardez vos données avec **? → Sauvegarder la base** dans la 0.1.3 ou une version antérieure, puis fermez toutes les fenêtres de Patrimoine. La 0.1.4 conserve le format de la base de la 0.1.3 et retrouve vos données au lancement.
 
-**Anciennes opérations.** La première ouverture recalcule les numéros d’après les dates et conserve les montants, les dates et les totaux. Les anciennes versions ne mémorisaient pas l’ordre de saisie commun aux entrées et sorties. Pour les anciennes opérations d’un même jour, les entrées précèdent donc les sorties.
+Si vous venez d’une version antérieure à la 0.1.3, la première ouverture recalcule les numéros dans l’ordre des dates. Pour les anciennes opérations d’un même jour, les entrées précèdent les sorties car ces versions ne mémorisaient pas l’ordre commun de saisie.
 
 Ouvrez le fichier avec l’installateur de Pop!_OS ou exécutez cette commande depuis le dossier du téléchargement.
 
 ```sh
-sudo apt install ./patrimoine_0.1.3_all.deb
+sudo apt install ./patrimoine_0.1.4_all.deb
 ```
 
 Le suffixe `all` désigne un paquet indépendant de l’architecture. APT installe les bibliothèques adaptées à votre machine. Si vous avez aussi téléchargé `SHA256SUMS`, vérifiez le paquet avec `sha256sum -c SHA256SUMS` avant l’installation.
@@ -110,16 +110,44 @@ Un profil peut être supprimé lorsqu’il ne possède plus d’actif et n’app
 
 Dans l’exemple fictif, 134 500 € au taux de 1,10 USD par euro et 64 500 $ donnent 212 450 $. L’immobilier représente 132 000 $, soit 62,1 %.
 
-## Données et sauvegardes
+## Exporter et restaurer ses données
 
-La base SQLite se trouve dans `~/.local/share/patrimoine/patrimoine.sqlite3`, ou sous `$XDG_DATA_HOME/patrimoine/` si cette variable est définie. **? → Aide et sauvegarde** indique le chemin exact.
+### Faire une sauvegarde complète
 
-**Confidentialité.** La base et ses copies ne sont pas chiffrées. Les profils partagent le même compte Linux et n’ont pas de mot de passe distinct. Le bouton œil masque les montants sur l’accueil et la liste. Les formulaires de modification affichent les valeurs. Conservez les sauvegardes dans un emplacement protégé.
+Appuyez sur **F1** ou cliquez sur **?**, puis sur **Exporter les données**. Choisissez un dossier et un nom de fichier libre. Par défaut, Patrimoine crée deux fichiers du même nom.
 
-- **Sauvegarder** — cliquez sur **? → Sauvegarder la base** et choisissez un nouveau fichier. La copie inclut les profils, les groupes, les entrées, les sorties et les devises.
-- **Restaurer** — fermez toutes les fenêtres de Patrimoine, renommez le fichier actuel pour le conserver, puis copiez la sauvegarde à sa place sous le nom `patrimoine.sqlite3`. Relancez l’application et vérifiez les totaux.
-- **Mettre à jour** — sauvegardez la base, fermez Patrimoine et installez le nouveau paquet avec APT.
-- **Désinstaller** — `sudo apt remove patrimoine` conserve vos données personnelles.
+| Fichier | Utilisation |
+| --- | --- |
+| `.sqlite3` | **À conserver pour tout restaurer.** Patrimoine rouvre la copie, contrôle son intégrité et compare les champs des neuf tables à la base d’origine. |
+| `.ods` | Consultation dans LibreOffice Calc. Décochez l’option pour créer uniquement la sauvegarde. |
+
+La sauvegarde inclut **tous les profils**, même vides, les groupes et leurs membres, les devises et taux, les entrées et sorties avec leurs dates, descriptifs, montants exacts, quantités, unités, pays et types de biens. Elle conserve les liens, les identifiants, les compteurs, l’ordre de saisie et la dernière sélection. Les numéros chronologiques, soldes et répartitions des retraits sont recalculés à partir de ces données.
+
+**Confidentialité.** Les filtres et le bouton œil ne limitent pas l’export. La base et les deux fichiers contiennent les montants en clair. Gardez une copie du `.sqlite3` sur un support protégé. En mode exemple, l’export contient uniquement les données fictives.
+
+![Choix de la sauvegarde et du tableur dans l’aide](docs/sauvegarde.png)
+
+### Lire le tableur
+
+- **Journal** contient une ligne par opération, avec son numéro et son montant signé. **Soldes** indique le reste par entrée. **Origines** détaille les prélèvements. Ainsi, une sortie de 101 $ figure une fois dans le journal et peut avoir deux origines de 100 $ et 1 $.
+- **Immobilier** détaille chaque type de bien d’un lot. **Totaux** récapitule les soldes par devise et les conversions par profil et par groupe. Additionner les groupes à leurs membres compterait les mêmes biens deux fois.
+- **Profils**, **Groupes** et **Devises** recensent les personnes, les appartenances et les taux. Les valeurs dépassant la précision de Calc sont écrites en texte pour conserver tous les chiffres.
+
+Les modifications du tableur restent dans celui-ci. Si sa création échoue après la vérification de la sauvegarde, le fichier `.sqlite3` reste utilisable.
+
+### Restaurer une sauvegarde
+
+1. Quittez l’exemple et fermez les autres fenêtres de Patrimoine. Dans **? → Importer une sauvegarde**, sélectionnez le fichier `.sqlite3` créé par Patrimoine, y compris avec une version antérieure depuis la 0.1.0.
+2. [Comparez les deux récapitulatifs](docs/import.png). **Remplacer les données** remplace tous les profils et groupes en une fois, sans fusion. **Annuler** conserve l’état actuel.
+3. Patrimoine vérifie le fichier, crée une copie de sécurité avant le remplacement, puis revient à l’accueil. Le fichier importé reste intact. Si la copie de sécurité ou le remplacement échoue, les données actuelles sont conservées.
+
+**Pour annuler un import**, réimportez le fichier `avant-import-…sqlite3` dont le chemin s’affiche à la fin de l’opération. Il se trouve dans le dossier `sauvegardes/` à côté de la base.
+
+### Retrouver la base locale
+
+**?** indique le chemin exact de la base, généralement `~/.local/share/patrimoine/patrimoine.sqlite3` ou `$XDG_DATA_HOME/patrimoine/patrimoine.sqlite3`. Les profils d’un même compte Linux partagent cette base.
+
+Si l’application ne démarre plus, fermez-la, renommez le dossier `patrimoine` pour le conserver, puis relancez l’application et importez votre sauvegarde depuis la base vide. La commande `sudo apt remove patrimoine` désinstalle l’application et conserve les données personnelles.
 
 ## Raccourcis
 
@@ -128,7 +156,7 @@ La base SQLite se trouve dans `~/.local/share/patrimoine/patrimoine.sqlite3`, ou
 | Ctrl+1 à Ctrl+4 | Accueil, Entrées et Sorties, Profils et groupes, Devises |
 | Ctrl+N | Ajouter une entrée depuis Accueil ou Entrées et Sorties |
 | Ctrl+H | Afficher ou masquer les montants |
-| F1 | Aide, sauvegarde et exemple |
+| F1 | Aide, export, import et exemple |
 | Échap | Annuler le formulaire ouvert |
 
 ## Développement
@@ -142,11 +170,13 @@ sudo apt install python3 python3-pyqt5 python3-pyqt5.qtsvg qttranslations5-l10n 
 /usr/bin/python3 tools/build_deb.py
 ```
 
-Les tests utilisent une base temporaire et le mode Qt hors écran. La construction produit le paquet et `SHA256SUMS` dans `dist/`. La commande `/usr/bin/python3 -m tools.screenshots` régénère les captures du guide sous X11. Le code source et le paquet installé utilisent la même base. Pour un essai isolé, lancez `XDG_DATA_HOME="$(mktemp -d)" /usr/bin/python3 -m patrimoine`.
+Les tests utilisent une base temporaire et le mode Qt hors écran. La construction produit le paquet et `SHA256SUMS` dans `dist/`. La commande `/usr/bin/python3 -m tools.screenshots` régénère les captures de l’accueil, du journal et des formulaires sous X11. Le code source et le paquet installé utilisent la même base. Pour un essai isolé, lancez `XDG_DATA_HOME="$(mktemp -d)" /usr/bin/python3 -m patrimoine`.
 
 | Emplacement | Rôle |
 | --- | --- |
 | `patrimoine/ledger.py` | Schéma SQLite, validations, calculs et sauvegarde |
+| `patrimoine/transfer.py` | Validation, compatibilité et restauration des sauvegardes |
+| `patrimoine/spreadsheet.py` | Création du tableur OpenDocument |
 | `patrimoine/movements.py` | Rapprochement des sorties, soldes et tri du journal |
 | `patrimoine/window.py`, `forms.py` | Pages, navigation et saisie |
 | `patrimoine/widgets.py`, `art.py` | Composants Qt, diagrammes, icônes et paysage |
