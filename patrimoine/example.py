@@ -19,7 +19,7 @@ def example(with_outflows=False):
         country="France",
         lots=[("Garage", 4), ("Appartement", 3)],
     )
-    euros = book.save_asset(alice, "cash", "2025-11-02", "15000", "EUR")
+    euros = book.save_asset(alice, "cash", "2025-11-02", "15000", "EUR", name="Épargne")
     book.save_asset(alice, "metal", "2024-06-18", "13500", "USD", name="Or", quantity="200", unit="g")
     book.save_asset(bob, "cash", "2025-11-06", "30000", "USD")
     book.save_asset(
@@ -37,6 +37,6 @@ def example(with_outflows=False):
             lots=[("Garage", 3)],
         )
         book.save_outflow(alice, garages, "2026-03-22", lots=[("Garage", 1)])
-        book.save_outflow(alice, euros, "2026-05-07", amount="500")
+        book.save_outflow(alice, euros, "2026-05-07", amount="500", description="Vacances")
     book.remember(family)
     return book

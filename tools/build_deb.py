@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "patrimoine"
 PACKAGING = ROOT / "packaging"
-VERSION = runpy.run_path(str(APP / "__init__.py"))["__version__"]
+VERSION = runpy.run_path(str(APP / "__init__.py"))["__debian_version__"]
 
 
 def install(source, target, mode=0o644):

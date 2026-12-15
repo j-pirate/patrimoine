@@ -66,6 +66,7 @@ QPushButton#selector:hover, QPushButton#selector:focus {{ border: 1px solid #78b
 QPushButton#chosen {{ background: {TINT}; color: {TEAL}; border: 1px solid #63b2a1; padding: 0 9px; }}
 QPushButton#choice {{ padding: 0 9px; }}
 QPushButton:disabled {{ color: #849ba5; background: #eff3f5; border-color: #e2e8eb; }}
+QPushButton#link:disabled {{ color: #849198; background: transparent; }}
 QLineEdit, QDateEdit, QComboBox, QSpinBox {{ background: white; border: 1px solid #cdd9dd;
     padding: 5px 10px; selection-background-color: {TEAL}; border-radius: 8px; min-height: 27px; }}
 QLineEdit:focus, QComboBox:focus, QDateEdit:focus, QSpinBox:focus {{ border-color: #249b86; }}
@@ -75,6 +76,8 @@ QDateEdit::drop-down, QComboBox::drop-down {{ border: none; width: 28px; }}
 QComboBox QAbstractItemView, QMenu {{ border: 1px solid {BORDER}; border-radius: 8px;
     background: white; padding: 5px; selection-color: {TEAL}; selection-background-color: {TINT}; }}
 QMenu::item {{ padding: 9px 26px; border-radius: 6px; }}
+QMenu::item:selected {{ background: #d3f1e7; color: #075d4f; border-left: 4px solid {TEAL};
+    padding-left: 22px; }}
 QMenu::separator {{ height: 1px; background: {BORDER}; margin: 4px; }}
 QCheckBox {{ spacing: 10px; padding: 6px; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: 0; }}
@@ -211,6 +214,16 @@ class Combo(QComboBox):
         event.ignore()
 
 
+class ProfileMenu(QMenu):
+    """Mettre la ligne en évidence dès le premier déplacement du pointeur."""
+
+    def mouseMoveEvent(self, event):
+        super().mouseMoveEvent(event)
+        action = self.actionAt(event.pos())
+        if action and action.isEnabled() and not action.isSeparator() and action != self.activeAction():
+            self.setActiveAction(action)
+
+
 class Selector(QPushButton):
     def __init__(self, scopes, active, select, create, tight=False):
         super().__init__()
@@ -241,7 +254,9 @@ class Selector(QPushButton):
         tail = QLabel()
         tail.setPixmap(glyph("down" if active else "plus", TEAL, 20))
         bar.addWidget(tail)
-        self.popup = QMenu(self)
+        self.popup = ProfileMenu(self)
+        self.popup.setMouseTracking(True)
+        self.popup.setCursor(Qt.PointingHandCursor)
         for option in scopes:
             act = QAction(icon(option.kind, TEAL), option.name.replace("&", "&&"), self.popup)
             act.setCheckable(True)

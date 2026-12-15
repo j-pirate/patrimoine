@@ -7,7 +7,8 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt5.QtCore import QDate, Qt, QTimer
+from PyQt5.QtCore import QDate, QEvent, Qt, QTimer
+from PyQt5.QtGui import QMouseEvent, QPalette
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QDialog, QPushButton
 
@@ -42,6 +43,9 @@ class Workflow(unittest.TestCase):
         self.window.resize(1160, 800)
         self.window.show()
         self.app.processEvents()
+        if self.app.platformName() == "xcb":
+            self.window.activateWindow()
+            self.assertTrue(QTest.qWaitForWindowActive(self.window))
         self.addCleanup(self.window.close)
 
     def dialog(self, trigger, expected, fill):
@@ -79,6 +83,9 @@ class Workflow(unittest.TestCase):
             click(form.choices["property"])
             self.assertTrue(form.types.isVisible())
             form.name.setText("Lot centre")
+            self.assertFalse(form.country.text())
+            self.assertIn("France", form.country.placeholderText())
+            self.assertEqual(form.country.palette().color(QPalette.PlaceholderText).name(), "#849198")
             form.country.setText("France")
             form.lots[0][1].setValue(4)
             form.lots[0][2].setCurrentText("Garage")
@@ -342,6 +349,84 @@ class Workflow(unittest.TestCase):
         )
         click(find(w, "Accueil"))
         self.assertEqual(w.findChild(Banner).total, "2 625,00 $")
+
+    def test_profile_hover(self):
+        w = self.window
+        alice = self.book.save_scope("person", "Alice")
+        self.book.save_scope("person", "Bob")
+        w.select(alice, "home")
+        self.app.processEvents()
+        selector = w.findChild(Selector)
+        click(selector)
+        menu = selector.popup
+        bob = menu.actions()[1]
+        point = menu.actionGeometry(bob).center()
+        if self.app.platformName() == "offscreen":
+            event = QMouseEvent(QEvent.MouseMove, point, menu.mapToGlobal(point),
+                                Qt.NoButton, Qt.NoButton, Qt.NoModifier)
+            self.app.sendEvent(menu, event)
+        else:
+            QTest.mouseMove(menu, point, 20)
+            QTest.qWait(80)
+        self.app.processEvents()
+        self.assertEqual(menu.activeAction(), bob)
+        color = menu.grab().toImage().pixelColor(point)
+        self.assertEqual(color.name(), "#d3f1e7")
+        self.assertEqual(w.scope, alice)
+        menu.close()
+
+    def test_cash_fifo_dialog(self):
+        w = self.window
+        bob = self.book.save_scope("person", "Bob")
+        self.book.save_asset(bob, "cash", "2024-01-01", "600", "USD")
+        alice = self.book.save_scope("person", "Alice")
+        first = self.book.save_asset(alice, "cash", "2024-01-01", "150", "USD", name="Salaire")
+        self.book.save_outflow(alice, first, "2024-01-02", amount="50")
+        w.select(alice, "wallet")
+        self.app.processEvents()
+
+        def income(form):
+            self.assertTrue(form.cash_name.isVisible())
+            form.cash_name.setText("Prime")
+            form.day.setDate(QDate(2024, 1, 3))
+            form.money.setText("200")
+
+        self.dialog(w.new_asset, AssetForm, income)
+        self.assertEqual(w.journal[0]["name"], "Prime")
+        self.assertEqual(w.journal[0]["number"], 2)
+
+        def spend(form):
+            self.assertEqual(form.source.count(), 1)
+            form.day.setDate(QDate(2024, 1, 4))
+            form.money.setText("101")
+            self.assertIn("−101,00", form.preview.text())
+            self.assertIn("N° 1 · 100,00", form.breakdown.text())
+            self.assertIn("N° 2 · 1,00", form.breakdown.text())
+            self.assertFalse(form.description.text())
+            form.description.setText("Courses")
+
+        self.dialog(lambda: click(find(w, "Sortir")), OutflowForm, spend)
+        self.assertEqual(len(w.journal), 4)
+        self.assertEqual(w.journal[0]["name"], "Courses")
+        self.assertEqual(w.origins[first]["balance"]["amount"], 0)
+        self.assertEqual(w.journal[1]["balance"]["amount"], 199)
+        w.search.setText("n°2")
+        self.assertEqual(sum(block.isVisible() for block, _, _ in w.rows), 2)
+        w.search.setText("courses")
+        self.assertEqual(sum(block.isVisible() for block, _, _ in w.rows), 1)
+        self.dialog(
+            lambda: click(find(w, "Origines")),
+            QDialog,
+            lambda dlg: self.assertEqual(dlg.windowTitle(), "Répartition de la sortie"),
+        )
+
+        def rename(form):
+            self.assertEqual(form.description.text(), "Courses")
+            form.description.setText("Marché")
+
+        self.dialog(lambda: click(find(w, "Modifier")), OutflowForm, rename)
+        self.assertEqual(w.journal[0]["name"], "Marché")
+        self.assertEqual(w.journal[1]["balance"]["amount"], 199)
 
     def test_reopen_on_home(self):
         with tempfile.TemporaryDirectory() as folder:

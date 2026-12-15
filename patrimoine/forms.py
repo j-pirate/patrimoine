@@ -3,7 +3,7 @@
 import sqlite3
 
 from PyQt5.QtCore import QDate, Qt, QTimer
-from PyQt5.QtGui import QPainter
+from PyQt5.QtGui import QColor, QPainter, QPalette
 from PyQt5.QtWidgets import (
     QCheckBox,
     QDateEdit,
@@ -14,13 +14,23 @@ from PyQt5.QtWidgets import (
 )
 
 from .art import MUTED, TEAL, glyph, icon
-from .ledger import TITLES, UNITS, money, plain, prepare_outflow
-from .movements import mixed, remaining
+from .ledger import TITLES, UNITS, money, number, plain, prepare_outflow
+from .movements import cash_limit, mixed, preview_cash, remaining
 from .widgets import DANGER, Combo, button, label, layout, line, row, scroll
 
 
+class ExampleInput(QLineEdit):
+    """Séparer les exemples du texte saisi, y compris avec une feuille de style Qt."""
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        palette = self.palette()
+        palette.setColor(QPalette.PlaceholderText, QColor("#849198"))
+        self.setPalette(palette)
+
+
 def entry(hint="", text=""):
-    w = QLineEdit(text)
+    w = ExampleInput(text)
     w.setPlaceholderText(hint)
     w.setClearButtonEnabled(True)
     return w
@@ -261,9 +271,13 @@ class AssetForm(Dialog):
             self.choices[key] = b
         self.body.addLayout(choices)
 
+        self.cash_name = entry("Ex. Salaire de décembre", current["name"] if current and current["kind"] == "cash" else "")
+        self.cash_label = QWidget()
+        layout(self.cash_label).addLayout(field("Nom ou descriptif (facultatif)", self.cash_name))
+        self.body.addWidget(self.cash_label)
         self.names = QWidget()
         name_row = row(self.names)
-        self.name = entry("Nom de l’actif", current["name"] if current else "")
+        self.name = entry("Nom de l’actif", current["name"] if current and current["kind"] != "cash" else "")
         self.country = entry("Ex. France", (current["country"] or "") if current else "")
         name_row.addLayout(field("Nom", self.name), 3)
         self.place = QWidget()
@@ -337,7 +351,8 @@ class AssetForm(Dialog):
             for _, _, type_name, remove in self.lots:
                 type_name.setEnabled(False)
                 remove.setEnabled(False)
-            self.day.setMaximumDate(QDate.fromString(current["outflows"][0]["day"], Qt.ISODate))
+            if self.kind != "cash":
+                self.day.setMaximumDate(QDate.fromString(current["outflows"][0]["day"], Qt.ISODate))
             self.money.setFocus()
         else:
             (self.money if self.kind == "cash" else self.name).setFocus()
@@ -399,6 +414,7 @@ class AssetForm(Dialog):
             b.setIcon(icon(key, TEAL if key == kind else MUTED, 17))
             b.style().unpolish(b)
             b.style().polish(b)
+        self.cash_label.setVisible(kind == "cash")
         self.names.setVisible(kind != "cash")
         self.place.setVisible(kind == "property")
         self.measures.setVisible(kind == "metal")
@@ -408,7 +424,7 @@ class AssetForm(Dialog):
         self.money.setAccessibleName(self.amount_caption.text())
         self.hint.setText(
             {
-                "cash": "Pour déduire une somme, utilisez « Sortir » sur l’entrée d’origine.",
+                "cash": "Les sorties utilisent en premier les sommes les plus anciennes de cette devise.",
                 "metal": "Indiquez le prix payé pour l’ensemble de la quantité saisie.",
                 "property": "Tous les biens de cet achat restent sur une seule fiche, avec un prix global.",
             }[kind]
@@ -427,7 +443,7 @@ class AssetForm(Dialog):
             self.day.date().toString(Qt.ISODate),
             self.money.text(),
             self.currency.currentData(),
-            name=self.name.text(),
+            name=self.cash_name.text() if self.kind == "cash" else self.name.text(),
             country=self.country.text(),
             quantity=self.quantity.text(),
             unit=self.unit.currentText(),
@@ -437,7 +453,7 @@ class AssetForm(Dialog):
 
 
 class OutflowForm(Dialog):
-    """Une sortie ne peut emprunter ses caractéristiques qu’à sa propre entrée."""
+    """Numéraire par devise, autres retraits par lot."""
 
     def __init__(self, parent, book, scope, entries, current=None):
         super().__init__(
@@ -447,21 +463,35 @@ class OutflowForm(Dialog):
             width=574,
         )
         self.book, self.scope = book, scope
-        self.entries, self.current = entries, current
+        self.current = current
+        self.entries = []
+        self.cash = {}
+        for credit in book.assets(scope):
+            if credit["kind"] == "cash":
+                self.cash.setdefault(credit["code"], []).append(credit)
         self.key = current["outflow_id"] if current else None
         self.symbols = book.currencies()
         self.source = Combo()
         self.source.setMinimumContentsLength(12)
         self.source.setSizeAdjustPolicy(Combo.AdjustToMinimumContentsLengthWithIcon)
+        seen = set()
         for item in entries:
+            if item["kind"] == "cash":
+                if item["code"] in seen:
+                    continue
+                seen.add(item["code"])
+            self.entries.append(item)
             name = item["name"] or item["currency_name"]
             place = f" · {item['country']}" if item["country"] else ""
             day = QDate.fromString(item["day"], Qt.ISODate).toString("dd/MM/yyyy")
-            text = f"N° {item['id']}  ·  {name}{place}  ·  {day}  ·  {item['code']}"
+            if item["kind"] == "cash":
+                text = f"Numéraire  ·  {item['currency_name']}  ·  {item['code']}"
+            else:
+                text = f"N° {item['number']}  ·  {name}{place}  ·  {day}  ·  {item['code']}"
             self.source.addItem(text, item["id"])
             self.source.setItemData(self.source.count() - 1, text, Qt.ToolTipRole)
-        self.body.addLayout(field("Entrée d’origine", self.source))
-        self.source.setEnabled(len(entries) > 1 and not current)
+        self.body.addLayout(field("Devise ou entrée d’origine", self.source))
+        self.source.setEnabled(len(self.entries) > 1 and not current)
         self.source.setToolTip(self.source.currentText())
         self.panel = None
         self.source.currentIndexChanged.connect(self.choose)
@@ -477,14 +507,14 @@ class OutflowForm(Dialog):
         self.source.setToolTip(self.source.currentText())
         self.symbol = self.symbols[self.item["code"]]["symbol"]
         self.limit = remaining(self.item, self.key)
+        self.pool = self.cash[self.item["code"]] if self.item["kind"] == "cash" else []
         kind = self.item["kind"]
         self.panel = QWidget()
         self.body.addWidget(self.panel)
         body = layout(self.panel, 11)
         header = row()
-        header.addWidget(
-            label(f"Disponible  ·  {money(self.limit['amount'], self.symbol)}", 14, TEAL, True, True), 1
-        )
+        self.available_label = label("", 14, TEAL, True, True)
+        header.addWidget(self.available_label, 1)
         header.addWidget(button("Tout retirer", self.fill, role="link", height=30))
         body.addLayout(header)
         body.addWidget(line())
@@ -492,7 +522,8 @@ class OutflowForm(Dialog):
         self.day = DayInput()
         self.day.setDisplayFormat("dd/MM/yyyy")
         self.day.setCalendarPopup(True)
-        self.day.setMinimumDate(QDate.fromString(self.item["day"], Qt.ISODate))
+        earliest = min(x["day"] for x in self.pool) if self.pool else self.item["day"]
+        self.day.setMinimumDate(QDate.fromString(earliest, Qt.ISODate))
         self.day.setKeyboardTracking(False)
         self.day.setDate(
             QDate.fromString(self.current["day"], Qt.ISODate) if self.current else QDate.currentDate()
@@ -502,6 +533,7 @@ class OutflowForm(Dialog):
         self.money = entry("0,00")
         self.quantity = entry("0")
         self.counts = {}
+        self.description = None
         self.manual = None
         if kind == "cash":
             group.addLayout(field(f"Montant à retirer ({self.item['code']})", self.money), 3)
@@ -544,10 +576,15 @@ class OutflowForm(Dialog):
         elif kind == "metal":
             note = f"Quantité disponible  ·  {plain(self.limit['quantity'])} {unit}. Le calcul utilise le prix d’achat."
         else:
-            note = "Saisissez le montant sans signe. Il sera déduit de cette entrée."
+            self.description = entry("Ex. Courses", self.current["description"] if self.current else "")
+            body.addLayout(field("Nom ou descriptif (facultatif)", self.description))
+            note = "Le montant sera prélevé sur les entrées les plus anciennes de cette devise."
         body.addWidget(label(note, 13, MUTED, wrap=True))
         self.preview = label("", 15, DANGER, True, True)
         body.addWidget(self.preview)
+        self.breakdown = label("", 13, MUTED, wrap=True)
+        body.addWidget(self.breakdown)
+        self.breakdown.hide()
         self.money.textChanged.connect(self.refresh)
         self.quantity.textChanged.connect(self.refresh)
         self.day.dateChanged.connect(self.refresh)
@@ -584,14 +621,27 @@ class OutflowForm(Dialog):
             full = all(s.value() == s.maximum() for s in self.counts.values())
             self.manual.setVisible(not full)
         self.error.hide()
+        self.breakdown.hide()
+        if self.pool:
+            day = self.day.date().toString(Qt.ISODate)
+            self.limit["amount"] = cash_limit(self.pool, day, self.key)
+        self.available_label.setText(f"Disponible  ·  {money(self.limit['amount'], self.symbol)}")
         try:
-            out = prepare_outflow(self.item, **self.fields())
+            if self.pool:
+                amount = number(self.money.text())
+                parts = preview_cash(self.pool, day, amount, self.key)
+                detail = "   +   ".join(f"N° {n} · {money(value, self.symbol)}" for _, n, value in parts)
+                self.breakdown.setText(detail)
+                self.breakdown.show()
+            else:
+                amount = prepare_outflow(self.item, **self.fields())["amount"]
         except ValueError:
             self.preview.setText("Valeur retirée  ·  —")
         else:
-            self.preview.setText(f"Valeur retirée  ·  −{money(out['amount'], self.symbol)}")
+            self.preview.setText(f"Valeur retirée  ·  −{money(amount, self.symbol)}")
         if self.isVisible():
             self.fit()
 
     def commit(self):
-        return self.book.save_outflow(self.scope, self.item["id"], **self.fields())
+        description = self.description.text() if self.description is not None else ""
+        return self.book.save_outflow(self.scope, self.item["id"], description=description, **self.fields())

@@ -1,5 +1,6 @@
 """Soldes d'une entrée et ordre du journal. Les valeurs sont exprimées au coût d'achat."""
 
+from collections import defaultdict, deque
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 
@@ -90,13 +91,96 @@ def reconcile(entry, outflows):
     return entry
 
 
+def allocate_cash(credits, debits):
+    """Répartir chaque sortie entre les entrées de la même personne et de la même devise."""
+    queue = deque(
+        [x, x["amount"]] for x in sorted(credits, key=lambda x: (x["day"], x["id"])) if x["amount"]
+    )
+    allocations = {}
+    for debit in sorted(debits, key=lambda x: (x["day"], x["id"])):
+        left = debit["amount"]
+        if left <= 0:
+            raise ValueError("Le montant de la sortie doit être positif.")
+        parts = []
+        while left > 0:
+            if not queue or queue[0][0]["day"] > debit["day"]:
+                when = "/".join(reversed(debit["day"].split("-")))
+                raise ValueError(f"Solde insuffisant pour couvrir les sorties au {when}.")
+            credit, balance = queue[0]
+            used = min(left, balance)
+            parts.append((credit["id"], credit["number"], used))
+            left -= used
+            if used == balance:
+                queue.popleft()
+            else:
+                queue[0][1] -= used
+        allocations[debit["id"]] = tuple(parts)
+    return allocations
+
+
+def reconcile_portfolio(entries, exits):
+    """Une seule sortie enregistrée, une part imputée à chaque entrée concernée."""
+    pools = defaultdict(list)
+    for entry in entries.values():
+        if entry["kind"] == "cash":
+            pools[entry["person"], entry["code"]].append(entry)
+    for credits in pools.values():
+        debits = [out for item in credits for out in exits.pop(item["id"], [])]
+        shares = allocate_cash(credits, debits)
+        for out in debits:
+            parts = shares[out["id"]]
+            for source, _, amount in parts:
+                exits[source].append(dict(out, amount=amount, total=out["amount"], allocations=parts))
+    return [reconcile(item, exits[key]) for key, item in entries.items()]
+
+
+def cash_history(credits, excluding=None):
+    """Reconstituer les débits entiers à partir des parts, sans compter deux fois une sortie."""
+    return [
+        dict(out, amount=out["total"])
+        for item in credits
+        for out in item["outflows"]
+        if out["id"] != excluding and out["allocations"][0][0] == item["id"]
+    ]
+
+
+def cash_limit(credits, day, excluding=None):
+    """Maximum à la date choisie, en réservant aussi les débits postérieurs déjà engagés."""
+    with localcontext() as ctx:
+        ctx.prec = 80
+        daily = defaultdict(Decimal)
+        daily[day] = Decimal(0)
+        for item in credits:
+            daily[item["day"]] += item["amount"]
+        for out in cash_history(credits, excluding):
+            daily[out["day"]] -= out["amount"]
+        running = Decimal(0)
+        ceiling = None
+        for when in sorted(daily):
+            running += daily[when]
+            if when >= day:
+                ceiling = running if ceiling is None else min(ceiling, running)
+        return ceiling
+
+
+def preview_cash(credits, day, amount, key=None):
+    history = cash_history(credits, key)
+    candidate = key if key is not None else max((out["id"] for out in history), default=0) + 1
+    history.append(dict(day=day, amount=amount, id=candidate))
+    return allocate_cash(credits, history)[candidate]
+
+
 def movements(entries, ascending=False):
-    """Une ligne par opération. À date égale, ordre stable par origine puis par sortie."""
+    """Une ligne par opération, même si plusieurs entrées financent la sortie."""
     rows = []
     for item in entries:
         base = dict(item, entry_id=item["id"], outflow_id=None)
         rows.append(base)
         for out in item["outflows"]:
+            if item["kind"] == "cash":
+                if out["allocations"][0][0] != item["id"]:
+                    continue
+                out = dict(out, amount=out["total"], name=out["description"])
             rows.append(dict(base, **out, outflow_id=out["id"]))
     return sorted(
         rows, key=lambda r: (r["day"], r["entry_id"], r["outflow_id"] or 0), reverse=not ascending

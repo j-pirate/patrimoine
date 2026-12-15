@@ -186,7 +186,7 @@ class Outflows(unittest.TestCase):
             one = Ledger(path)
             two = Ledger(path)
             self.assertEqual(one.assets(self.alice), self.book.assets(self.alice))
-            self.assertEqual(two.db.execute("PRAGMA user_version").fetchone()[0], 2)
+            self.assertEqual(two.db.execute("PRAGMA user_version").fetchone()[0], 3)
             self.assertTrue(available(two.assets(self.alice)[0]))
             one.save_outflow(self.alice, key, "2025-02-01", lots=[("Garage", 2)])
             with self.assertRaises(ValueError):

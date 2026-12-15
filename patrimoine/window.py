@@ -53,6 +53,8 @@ LOGO = Path(__file__).with_name("patrimoine.svg")
 
 def asset_info(item, hidden=False):
     if item["kind"] == "cash":
+        if item["name"]:
+            return item["name"], f"{item['currency_name']}  ·  Numéraire"
         return item["currency_name"], TITLES["cash"]
     if item["kind"] == "metal":
         amount = MASK if hidden else plain(item["quantity"])
@@ -436,8 +438,16 @@ class MainWindow(QMainWindow):
         direction = layout(gap=4)
         section = pill("Sortie", DANGER, "#fdeeec") if debit else pill("Entrée")
         direction.addWidget(section, 0, Qt.AlignLeft)
-        ref = f"N° {source['id']}"
-        direction.addWidget(label(f"Entrée n° {source['id']}" if debit else ref, 12, MUTED))
+        parts = item.get("allocations", ())
+        numbers = [n for _, n, _ in parts] or [source["number"]]
+        ref = "  ".join(f"N° {n}" for n in numbers)
+        if len(numbers) > 2:
+            caption = f"{len(numbers)} entrées"
+        elif len(numbers) == 2:
+            caption = f"N° {numbers[0]} et {numbers[1]}"
+        else:
+            caption = f"Entrée n° {numbers[0]}" if debit else ref
+        direction.addWidget(label(caption, 12, MUTED, wrap=True))
         bar.addLayout(direction, 2)
         bar.addLayout(pair(readable(item), item["code"], 14), 2)
         amount = MASK if self.hidden else ("−" if debit else "+") + money(item["amount"], currency)
@@ -450,11 +460,11 @@ class MainWindow(QMainWindow):
         else:
             if debit:
                 origin_button = button(
-                    "Origine",
-                    lambda: self.show_item(source),
+                    "Origines" if len(parts) > 1 else "Origine",
+                    lambda: self.show_item(item if parts else source),
                     "back",
                     "quiet",
-                    "Voir l’entrée d’origine",
+                    "Voir la répartition" if parts else "Voir l’entrée d’origine",
                     34,
                     16,
                 )
@@ -467,10 +477,15 @@ class MainWindow(QMainWindow):
                 )
                 withdraw.setFixedWidth(88)
                 withdraw.setEnabled(available(source))
-                withdraw.setToolTip("Enregistrer une sortie" if available(source) else "Solde épuisé")
+                if not withdraw.isEnabled():
+                    withdraw.setCursor(Qt.ArrowCursor)
+                hint = "Retirer dans cette devise, par ancienneté" if kind == "cash" else "Enregistrer une sortie"
+                withdraw.setToolTip(hint if available(source) else "Solde épuisé")
                 bar.addWidget(withdraw)
                 action_icons(bar, lambda: self.edit_item(source), lambda: self.delete_item(source))
-        record = " ".join((name, detail, item["code"], item["owner"], TITLES[kind], readable(item), ref))
+        linked_names = " ".join(self.origins[asset_id]["name"] for asset_id, _, _ in parts)
+        record = " ".join((name, detail, item["code"], item["owner"], TITLES[kind], readable(item),
+                           ref, ref.replace("N° ", "N°"), linked_names, item["currency_name"]))
         return background, record
 
     def filter_items(self, term):
@@ -491,12 +506,30 @@ class MainWindow(QMainWindow):
     def show_item(self, item):
         source = self.origins[item.get("entry_id", item["id"])]
         debit = item.get("outflow_id") is not None
-        title = f"Sortie liée à l’entrée n° {source['id']}" if debit else f"Entrée n° {source['id']}"
+        parts = item.get("allocations")
+        title = f"Sortie liée à l’entrée n° {source['number']}" if debit else f"Entrée n° {source['number']}"
+        if parts:
+            title = "Répartition de la sortie"
         dlg = Dialog(self, title, "Fermer")
         dlg.body.addLayout(pair(*asset_info(item, self.hidden)))
         dlg.body.addLayout(pair(TITLES[item["kind"]], f"{item['owner']}  ·  {readable(item)}"))
         symbol = self.codes[item["code"]]["symbol"]
         value = MASK if self.hidden else ("−" if debit else "+") + money(item["amount"], symbol)
+        if parts:
+            dlg.body.addWidget(label(value, 16, DANGER, True))
+            dlg.body.addWidget(line())
+            for asset_id, serial, used in parts:
+                credit = self.origins[asset_id]
+                name = credit["name"] or credit["currency_name"]
+                amount = MASK if self.hidden else money(used, symbol)
+                balance = MASK if self.hidden else money(credit["balance"]["amount"], symbol)
+                dlg.body.addLayout(pair(
+                    f"N° {serial}  ·  {name}",
+                    f"{readable(credit)}  ·  Prélevé {amount}  ·  Solde actuel {balance}",
+                ))
+            dlg.cancel.hide()
+            dlg.exec_()
+            return
         dlg.body.addLayout(pair(value, f"Entrée du {readable(source)}  ·  {item['code']}"))
         balance = source["balance"]
         rest = MASK if self.hidden else money(balance["amount"], symbol)
@@ -536,7 +569,7 @@ class MainWindow(QMainWindow):
             self,
             "Supprimer cette sortie ?",
             f"La sortie du {readable(item)} pour « {name} » sera annulée. "
-            f"Le disponible de l’entrée n° {item['entry_id']} sera rétabli.",
+            "Les soldes concernés seront recalculés.",
             "Supprimer",
             lambda: self.book.delete_outflow(self.scope, item["entry_id"], item["outflow_id"]),
         ):
@@ -700,7 +733,7 @@ class MainWindow(QMainWindow):
         dlg.cancel.hide()
         dlg.body.addLayout(
             pair(
-                f"Patrimoine  ·  {__version__}",
+                f"Patrimoine  ·  {__version__}  ·  révision 1",
                 "Sélectionnez un profil sur l’accueil. Cliquez sur un diagramme pour afficher ses actifs. "
                 "Les groupes combinent les montants en lecture seule.",
             )
@@ -709,7 +742,7 @@ class MainWindow(QMainWindow):
             pair(
                 "Entrées et Sorties",
                 "Cliquez sur Sortir à côté d’une entrée. Choisissez la date et la quantité ou le montant à retirer. "
-                "Les sorties sont limitées au disponible de cette entrée. Utilisez le tri par date pour parcourir le journal.",
+                "Le numéraire est prélevé par ancienneté dans la devise choisie. Les autres retraits restent liés au lot sélectionné.",
             )
         )
         dlg.body.addLayout(

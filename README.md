@@ -2,16 +2,18 @@
 
 Application de bureau en français pour suivre un patrimoine individuel ou familial sur **Pop!_OS 22.04 LTS x86_64**. Elle fonctionne hors ligne et enregistre les données sur cet ordinateur.
 
-## Installation
+## Installation de la 0.1.1 · révision 1 du 15 décembre 2026
 
-[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.1/patrimoine_0.1.1_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v0.1.1) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.1/SHA256SUMS)
+[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.1-1/patrimoine_0.1.1-1_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v0.1.1-1) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.1-1/SHA256SUMS)
 
-**Mise à jour depuis la 0.1.0** — Faites une copie via **? → Sauvegarder la base**, puis fermez Patrimoine. Installez la 0.1.1 par-dessus. Au premier lancement, les fiches existantes deviennent des entrées avec leurs dates. La 0.1.0 ne peut pas rouvrir la base mise à jour. Conservez la copie pour tout retour en arrière.
+**Depuis la 0.1.0 ou la 0.1.1**, utilisez **? → Sauvegarder la base**, fermez toutes les fenêtres de Patrimoine et installez ce paquet par-dessus. Gardez cette sauvegarde pour tout retour à une version précédente.
+
+Au premier lancement, chaque profil reçoit ses propres numéros d’entrée. L’application recalcule la répartition des anciennes sorties de numéraire par ordre de date. Les soldes par entrée peuvent changer. Les dates, les montants des opérations et les totaux par devise sont conservés.
 
 Ouvrez le fichier avec l’installateur de Pop!_OS ou exécutez cette commande depuis le dossier du téléchargement.
 
 ```sh
-sudo apt install ./patrimoine_0.1.1_all.deb
+sudo apt install ./patrimoine_0.1.1-1_all.deb
 ```
 
 Le suffixe `all` désigne un paquet indépendant de l’architecture. APT installe les bibliothèques adaptées à votre machine. Si vous avez aussi téléchargé `SHA256SUMS`, vérifiez le paquet avec `sha256sum -c SHA256SUMS` avant l’installation.
@@ -20,9 +22,9 @@ Ouvrez **Patrimoine** depuis le menu des applications ou lancez `patrimoine` san
 
 ## Premiers pas
 
-1. Dans **Accueil**, créez un profil par personne. Le premier rectangle permet de changer de profil ou de groupe. L’application rouvre toujours l’accueil avec la dernière sélection.
+1. Dans **Accueil**, créez un profil par personne. Ouvrez le sélecteur pour changer de profil ou de groupe. La [ligne survolée](docs/profils.png) passe en vert clair. L’application rouvre toujours l’accueil avec la dernière sélection.
 2. Dans **Devises**, ajoutez les devises voulues. Le dollar américain est déjà disponible.
-3. Sélectionnez un profil individuel, puis **Ajouter un actif**. Chaque validation enregistre immédiatement la fiche.
+3. Sélectionnez un profil individuel, puis **Ajouter un actif**. Les [exemples en gris](docs/exemples.png) disparaissent dès la saisie. Chaque validation enregistre immédiatement la fiche.
 4. Cliquez sur un diagramme pour afficher les actifs correspondants. Dans **Entrées et Sorties**, utilisez le crayon pour corriger une opération et la corbeille pour la supprimer après confirmation.
 
 **Découvrir un exemple** ouvre des données fictives en mémoire, accessibles aussi par **?**. Sélectionnez Alice Martin pour essayer les sorties. Quitter l’exemple efface les essais et réaffiche vos données.
@@ -31,9 +33,29 @@ Ouvrez **Patrimoine** depuis le menu des applications ou lancez `patrimoine` san
 
 ## Entrées et Sorties
 
-**Nouvelle entrée** enregistre un achat ou une somme reçue. Le bouton **Sortir** de la ligne crée une sortie liée. Vous pouvez aussi cliquer sur **Nouvelle sortie** et choisir une entrée disposant encore d’un solde. Saisissez la date et une valeur positive. Le journal affiche la déduction en rouge avec un signe moins.
+**Nouvelle entrée** enregistre un achat ou une somme reçue. Chaque profil commence au **n° 1**, toutes catégories confondues. Les numéros suivent l’ordre de création et restent fixes après un tri, une correction ou une suppression. Les numéros supprimés ne sont pas réutilisés.
 
-- **Numéraire** — Sur une entrée de 1 500 €, retirez 500 €. Il reste 1 000 €. Si une dépense concerne plusieurs entrées, faites une sortie par entrée.
+**Nouvelle sortie** permet de choisir une devise ou un bien. Le bouton **Sortir** présélectionne la devise pour le numéraire ou le lot pour les autres actifs. Saisissez une date et une valeur positive. Le journal affiche la déduction en rouge avec un signe moins.
+
+### Numéraire
+
+Le champ **Nom ou descriptif** est facultatif pour les entrées et les sorties. La recherche retrouve ces libellés, par exemple « Salaire » ou « Courses ».
+
+Chaque dépense utilise d’abord l’entrée la plus ancienne du même profil dans la même devise. À date égale, l’ordre de création départage les entrées. Le tri du journal ne change jamais ce calcul.
+
+| Opération | Reste sur le n° 1 | Reste sur le n° 2 |
+| --- | ---: | ---: |
+| Entrée de 150 $ | 150 $ | — |
+| Sortie de 50 $ | 100 $ | — |
+| Entrée de 200 $ | 100 $ | 200 $ |
+| Sortie de 101 $ | 0 $ | 199 $ |
+
+L’aperçu indique les 100 $ pris sur le n° 1 et le dollar pris sur le n° 2. La sortie reste sur [une seule ligne du journal](docs/soldes.png). Cliquez sur **Origine** ou **Origines** pour revoir le détail.
+
+![Aperçu de la répartition d’une sortie de 101 dollars](docs/numeraire.png)
+
+### Autres actifs
+
 - **Métaux et cryptomonnaies** — Retirez une quantité dans l’unité d’origine. La valeur déduite suit la proportion du prix d’achat.
 - **Immobilier** — Le lot AB de trois garages en France achetés 45 000 € garde deux garages et 30 000 € après une sortie. Le pays et le type proviennent de l’entrée. Pour un lot de plusieurs types, indiquez la part du prix d’achat des biens retirés. Le dernier retrait solde le lot.
 
@@ -41,11 +63,11 @@ Ouvrez **Patrimoine** depuis le menu des applications ou lancez `patrimoine` san
 
 **Dates et tri.** Une sortie peut avoir lieu le jour de l’entrée ou après. Choisissez **Date décroissante** (récent d’abord) ou **Date croissante** (ancien d’abord). Combinez le tri avec la recherche, la catégorie et le filtre Entrées ou Sorties. Toutes les opérations enregistrées comptent immédiatement dans le solde, quelle que soit leur date.
 
-**Limites.** Chaque sortie est limitée au disponible de son entrée, par type de bien. Les sorties déjà enregistrées, même postérieures à la date choisie, sont prises en compte. Deux entrées homonymes gardent des soldes distincts. **Tout retirer** utilise le solde disponible. Une entrée soldée reste consultable.
+**Limites.** Le disponible tient compte des sorties futures déjà saisies. Une entrée à venir ne peut pas financer une dépense antérieure. Pour les biens, les limites s’appliquent séparément par lot et par type, même si deux lots ont le même nom. **Tout retirer** utilise le solde disponible. Une entrée soldée reste consultable.
 
 ![Sortie d’un garage parmi les deux encore disponibles](docs/sortie.png)
 
-**Corrections.** Le bouton **Origine** ouvre l’entrée liée. Pour corriger une sortie, modifiez sa date ou sa valeur. Supprimer la sortie restitue le disponible. Pour changer d’origine, supprimez la sortie puis recréez-la sur la bonne entrée. Les sorties liées protègent l’identité de l’entrée et empêchent sa suppression. Vous pouvez encore ajuster sa date, son prix et ses quantités si ces changements restent compatibles avec les sorties.
+**Corrections.** Modifiez ou supprimez une sortie pour recalculer les soldes. Pour changer de devise ou de lot, supprimez la sortie puis recréez-la. Une entrée utilisée par une sortie est protégée contre la suppression. Vous pouvez ajuster sa date, son prix et ses quantités si le solde reste suffisant, et corriger librement son descriptif de numéraire.
 
 Une sortie retire une valeur du patrimoine. Pour enregistrer une vente, ajoutez séparément le montant encaissé en numéraire.
 
@@ -54,7 +76,7 @@ Une sortie retire une valeur du patrimoine. Pour enregistrer une vente, ajoutez 
 | Catégorie | Champs | Valeur retenue |
 | --- | --- | --- |
 | Métaux / Cryptomonnaies | Nom, poids ou quantité en g, kg ou unités, date d’achat, prix total et devise | Prix payé pour toute la quantité |
-| Numéraire | Devise, date et montant | Montant saisi |
+| Numéraire | Devise, date, montant et descriptif facultatif | Montant saisi |
 | Immobilier | Nom, pays, types et nombres de biens, date d’achat, prix total et devise | Prix global du lot |
 
 **Immobilier.** Choisissez un type ou saisissez son nom. Utilisez **Ajouter un type** pour inscrire, par exemple, 4 garages et 3 appartements sur une seule fiche. Un prix de 90 000 € ajoute exactement 90 000 € au patrimoine.
@@ -114,7 +136,7 @@ sudo apt install python3 python3-pyqt5 python3-pyqt5.qtsvg qttranslations5-l10n 
 /usr/bin/python3 tools/build_deb.py
 ```
 
-Les tests utilisent une base temporaire et le mode Qt hors écran. La construction produit le paquet et `SHA256SUMS` dans `dist/`. Le code source et le paquet installé utilisent la même base. Pour un essai isolé, lancez `XDG_DATA_HOME="$(mktemp -d)" /usr/bin/python3 -m patrimoine`.
+Les tests utilisent une base temporaire et le mode Qt hors écran. La construction produit le paquet et `SHA256SUMS` dans `dist/`. La commande `/usr/bin/python3 -m tools.screenshots` régénère les captures du guide sous X11. Le code source et le paquet installé utilisent la même base. Pour un essai isolé, lancez `XDG_DATA_HOME="$(mktemp -d)" /usr/bin/python3 -m patrimoine`.
 
 | Emplacement | Rôle |
 | --- | --- |

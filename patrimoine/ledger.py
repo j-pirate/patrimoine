@@ -10,7 +10,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from pathlib import Path
 
-from .movements import available, mixed, reconcile, remaining
+from .movements import available, mixed, reconcile, reconcile_portfolio, remaining
 
 TITLES = {
     "property": "Immobilier",
@@ -129,6 +129,10 @@ def valid_day(day):
         raise ValueError("Date incorrecte.") from None
 
 
+def optional_name(raw):
+    return clean(raw, "Le descriptif", 100) if raw.strip() else ""
+
+
 def prepare_outflow(item, day, *, amount="", quantity="", lots=(), key=None):
     """Même simulation pour le formulaire et pour l’enregistrement transactionnel."""
     others = [o for o in item["outflows"] if o["id"] != key]
@@ -137,8 +141,8 @@ def prepare_outflow(item, day, *, amount="", quantity="", lots=(), key=None):
     proposed_id = key if key is not None else max((o["id"] for o in others), default=0) + 1
     out = dict(id=proposed_id, day=valid_day(day), amount=None, quantity=None, lots=[])
     if item["kind"] == "cash":
-        out["amount"] = number(amount)
-    elif item["kind"] == "metal":
+        raise ValueError("Le numéraire est réparti entre les entrées de la devise.")
+    if item["kind"] == "metal":
         out["quantity"] = number(quantity, "La quantité")
     else:
         counts = {}
@@ -184,8 +188,9 @@ CREATE TABLE IF NOT EXISTS outflow(
     asset_id INTEGER NOT NULL REFERENCES asset ON DELETE RESTRICT,
     day TEXT NOT NULL, amount TEXT, quantity TEXT, lots TEXT);
 CREATE INDEX IF NOT EXISTS outflow_source ON outflow(asset_id, day);
-PRAGMA user_version=2;
-COMMIT;
+CREATE TABLE IF NOT EXISTS counter(
+    person INTEGER PRIMARY KEY REFERENCES person ON DELETE CASCADE,
+    last_number INTEGER NOT NULL);
 """
 
 
@@ -201,10 +206,34 @@ class Ledger:
         self.db = sqlite3.connect(self.path, timeout=3)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
-        if self.db.execute("PRAGMA user_version").fetchone()[0] > 2:
+        try:
+            with self.db:
+                self.db.executescript(SCHEMA)
+                version = self.db.execute("PRAGMA user_version").fetchone()[0]
+                if version > 3:
+                    raise ValueError("Cette base nécessite une version plus récente de Patrimoine.")
+                if version < 3:
+                    self._upgrade()
+        except Exception:
             self.db.close()
-            raise ValueError("Cette base nécessite une version plus récente de Patrimoine.")
-        self.db.executescript(SCHEMA)
+            raise
+
+    def _upgrade(self):
+        """Migration atomique depuis 0.1.0 ou la première édition de 0.1.1."""
+        if "number" not in {r["name"] for r in self.db.execute("PRAGMA table_info(asset)")}:
+            self.db.execute("ALTER TABLE asset ADD COLUMN number INTEGER")
+            self.db.execute("""WITH ranked AS (
+                 SELECT id, row_number() OVER (PARTITION BY person ORDER BY id) AS n FROM asset
+                 ) UPDATE asset SET number=(SELECT n FROM ranked WHERE ranked.id=asset.id)""")
+        self.db.execute("CREATE UNIQUE INDEX IF NOT EXISTS by_person ON asset(person,number)")
+        self.db.execute("""INSERT OR IGNORE INTO counter(person,last_number)
+                           SELECT person,max(number) FROM asset GROUP BY person""")
+        if "description" not in {r["name"] for r in self.db.execute("PRAGMA table_info(outflow)")}:
+            self.db.execute("ALTER TABLE outflow ADD COLUMN description TEXT NOT NULL DEFAULT ''")
+        for profile in self.scopes():
+            if profile.kind == "person":
+                self._sync_cash(profile)
+        self.db.execute("PRAGMA user_version=3")
 
     def close(self):
         self.db.close()
@@ -336,13 +365,12 @@ class Ledger:
             where = "p.id IN (SELECT person FROM member WHERE household=?)"
         else:
             where = "p.id=?"
-        if key is not None:
-            where += " AND a.id=?"
-            params.append(key)
+        # Pour connaître le solde d’une seule entrée, il faut aussi les autres entrées de sa devise.
+        target = key
         rows = self.db.execute(
             f"""SELECT a.*, p.name AS owner, c.name AS currency_name,
                     o.id AS exit_id, o.day AS exit_day, o.amount AS exit_amount,
-                    o.quantity AS exit_quantity, o.lots AS exit_lots
+                    o.quantity AS exit_quantity, o.lots AS exit_lots, o.description AS exit_description
                 FROM asset a JOIN person p ON p.id=a.person
                 JOIN currency c ON c.code=a.code LEFT JOIN outflow o ON o.asset_id=a.id
                 WHERE {where} ORDER BY a.day DESC, a.id DESC, o.day, o.id""",
@@ -364,13 +392,26 @@ class Ledger:
                 exits[key].append(
                     dict(
                         id=r["exit_id"],
+                        anchor=r["id"],
+                        description=r["exit_description"],
                         day=r["exit_day"],
                         amount=Decimal(r["exit_amount"]) if r["exit_amount"] is not None else None,
                         quantity=Decimal(r["exit_quantity"]) if r["exit_quantity"] else None,
                         lots=json.loads(r["exit_lots"]) if r["exit_lots"] else [],
                     )
                 )
-        return [reconcile(item, exits[key]) for key, item in entries.items()]
+        result = reconcile_portfolio(entries, exits)
+        return result if target is None else [x for x in result if x["id"] == target]
+
+    def _sync_cash(self, scope):
+        """Valider les soldes datés et conserver comme ancre la première entrée utilisée."""
+        for item in self.assets(scope):
+            if item["kind"] != "cash":
+                continue
+            for out in item["outflows"]:
+                first = out["allocations"][0][0]
+                if first == item["id"] and first != out["anchor"]:
+                    self.db.execute("UPDATE outflow SET asset_id=? WHERE id=?", (first, out["id"]))
 
     def _entry(self, scope, key):
         self._owner(scope)
@@ -404,7 +445,7 @@ class Ledger:
             raise ValueError("Vérifiez la catégorie et la devise.")
         day = valid_day(day)
         value = number(amount, "Le montant", zero=True)
-        name = "" if kind == "cash" else clean(name, "Le nom")
+        name = optional_name(name) if kind == "cash" else clean(name, "Le nom")
         qty = measure = place = parts = None
         if kind == "metal":
             qty = str(number(quantity, "La quantité"))
@@ -427,18 +468,25 @@ class Ledger:
             parts = json.dumps(list(items.values()), ensure_ascii=False)
         args = (kind, name, day, str(value), code, qty, measure, place, parts, owner)
         with self.db:
-            if key is None:
-                return self.db.execute(
-                    """INSERT INTO asset(kind,name,day,amount,code,quantity,
-                    unit,country,lots,person) VALUES (?,?,?,?,?,?,?,?,?,?)""",
-                    args,
-                ).lastrowid
             self.db.execute("BEGIN IMMEDIATE")
+            if key is None:
+                serial = self.db.execute("""INSERT INTO counter(person,last_number) VALUES (?,1)
+                    ON CONFLICT(person) DO UPDATE SET last_number=last_number+1
+                    RETURNING last_number""", (owner,)).fetchone()[0]
+                new_id = self.db.execute(
+                    """INSERT INTO asset(kind,name,day,amount,code,quantity,
+                    unit,country,lots,person,number) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                    args + (serial,),
+                ).lastrowid
+                if kind == "cash":
+                    self._sync_cash(scope)
+                return new_id
             original = self._entry(scope, key)
             if original["outflows"]:
                 identity = ("kind", "name", "code", "unit", "country")
+                original_name = original["name"] if kind == "cash" else name
                 labels = [t for t, _ in json.loads(parts or "[]")]
-                if tuple(original[k] for k in identity) != (kind, name, code, measure, place) or labels != [
+                if tuple(original[k] for k in identity) != (kind, original_name, code, measure, place) or labels != [
                     t for t, _ in original["lots"]
                 ]:
                     raise ValueError("Les sorties liées imposent de conserver l’identité de l’entrée.")
@@ -448,7 +496,10 @@ class Ledger:
                 args + (key,),
             ).rowcount:
                 raise ValueError("Cet actif n’appartient pas au profil sélectionné.")
-            self._entry(scope, key)  # Annuler aussi les corrections incompatibles avec une sortie.
+            if kind == "cash" or original["kind"] == "cash":
+                self._sync_cash(scope)
+            else:
+                self._entry(scope, key)  # Annuler les corrections incompatibles avec une sortie.
             return key
 
     def delete_asset(self, scope, key):
@@ -458,13 +509,23 @@ class Ledger:
                 raise ValueError("Supprimez d’abord les sorties liées à cette entrée.")
             self.db.execute("DELETE FROM asset WHERE person=? AND id=?", (scope.id, key))
 
-    def save_outflow(self, scope, entry_id, day, *, amount="", quantity="", lots=(), key=None):
+    def save_outflow(self, scope, entry_id, day, *, amount="", quantity="", lots=(), key=None, description=""):
         """Revalider le solde sous verrou, même si deux fenêtres ont été ouvertes."""
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             item = self._entry(scope, entry_id)
+            if item["kind"] == "cash":
+                values = (valid_day(day), str(number(amount)), optional_name(description), entry_id)
+                if key is None:
+                    key = self.db.execute("""INSERT INTO outflow(day,amount,description,asset_id)
+                        VALUES (?,?,?,?)""", values).lastrowid
+                elif not self.db.execute("""UPDATE outflow SET day=?,amount=?,description=?
+                        WHERE asset_id=? AND id=?""", values + (key,)).rowcount:
+                    raise ValueError("Cette sortie ne correspond plus à l’entrée. Rouvrez le journal.")
+                self._sync_cash(scope)
+                return key
             out = prepare_outflow(item, day, amount=amount, quantity=quantity, lots=lots, key=key)
-            manual = item["kind"] == "cash" or mixed(item)
+            manual = mixed(item)
             args = (
                 out["day"],
                 str(out["amount"]) if manual else None,
@@ -488,8 +549,10 @@ class Ledger:
     def delete_outflow(self, scope, entry_id, key):
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
-            self._entry(scope, entry_id)
+            item = self._entry(scope, entry_id)
             if not self.db.execute(
                 "DELETE FROM outflow WHERE asset_id=? AND id=?", (entry_id, key)
             ).rowcount:
                 raise ValueError("Cette sortie n’appartient pas à l’entrée choisie.")
+            if item["kind"] == "cash":
+                self._sync_cash(scope)
