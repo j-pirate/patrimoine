@@ -31,18 +31,19 @@ class CashFlow(unittest.TestCase):
     def balance(self, key):
         return self.get(key)["balance"]["amount"]
 
-    def test_per_person_numbers_never_reused(self):
+    def test_chronological_numbers_are_per_person(self):
         a = self.credit("3")
         b = self.credit("5", who=self.bob)
         c = self.credit("7", day="2025-01-01")
-        self.assertEqual(self.get(a)["number"], 1)
+        self.assertEqual(self.get(a)["number"], 2)
         self.assertEqual(self.get(b, self.bob)["number"], 1)
-        self.assertEqual(self.get(c)["number"], 2)
+        self.assertEqual(self.get(c)["number"], 1)
         self.book.delete_asset(self.alice, c)
+        self.assertEqual(self.get(a)["number"], 1)
         new = self.book.save_asset(self.alice, "metal", "2024-12-01", "30", "EUR",
                                    name="Or", unit="g", quantity="1")
-        self.assertEqual(self.get(new)["number"], 3)
-        self.assertEqual(self.get(a)["number"], 1)
+        self.assertEqual(self.get(new)["number"], 1)
+        self.assertEqual(self.get(a)["number"], 2)
 
     def test_fifo_single_debit_and_names(self):
         a = self.credit("150", name="Salaire")
@@ -60,7 +61,8 @@ class CashFlow(unittest.TestCase):
         self.assertEqual(debit["outflow_id"], d)
         self.assertEqual(debit["name"], "Courses du mois")
         self.assertEqual(debit["amount"], 101)
-        self.assertEqual(debit["allocations"], ((a, 1, 100), (c, 2, 1)))
+        self.assertEqual([row["number"] for row in journal], [4, 3, 2, 1])
+        self.assertEqual(debit["allocations"], ((a, 1, 100), (c, 3, 1)))
         self.assertEqual(summarize(entries, self.book.currencies()).total, 199)
         self.credit("150", key=a, name="Paie")
         self.assertEqual(self.get(a)["name"], "Paie")
@@ -146,7 +148,8 @@ class CashFlow(unittest.TestCase):
             db.close()
             migrated = Ledger(path)
             rows = migrated.assets(self.alice)
-            self.assertEqual([r["number"] for r in rows], [2, 1])
+            self.assertEqual([r["number"] for r in rows], [3, 1])
+            self.assertEqual([r["number"] for r in movements(rows)], [4, 3, 2, 1])
             self.assertEqual([r["balance"]["amount"] for r in rows], [199, 0])
             self.assertEqual(migrated.assets(self.bob)[0]["number"], 1)
             migrated.save_outflow(self.alice, 3, "2026-01-03", amount="101", key=8, description="Loyer")

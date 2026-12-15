@@ -10,7 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt5.QtCore import QDate, QEvent, Qt, QTimer
 from PyQt5.QtGui import QMouseEvent, QPalette
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication, QDialog, QPushButton
+from PyQt5.QtWidgets import QApplication, QDialog, QLabel, QPushButton
 
 from patrimoine.__main__ import application
 from patrimoine.forms import AssetForm, CurrencyForm, OutflowForm, ScopeForm
@@ -208,6 +208,25 @@ class Workflow(unittest.TestCase):
             self.assertTrue(find(w, "Nouvelle sortie").isVisible())
             self.assertTrue(find(w, "Nouvelle entrée").isVisible())
 
+    def test_alice_gold_is_second_and_vacation_uses_savings(self):
+        w = self.window
+        w.toggle_demo()
+        w.select(w.book.scopes()[0], "wallet")
+        self.app.processEvents()
+        self.assertEqual(w.sort_selector.currentText(), "Date croissante")
+        self.assertEqual([x["number"] for x in w.journal], [1, 2, 3, 4, 5, 6])
+        self.assertEqual((w.journal[1]["name"], w.journal[1]["day"]), ("Or", "2024-06-18"))
+        self.assertEqual(w.journal[2]["name"], "AB")
+        entry = w.journal[3]
+        self.assertEqual((entry["name"], entry["owner"]), ("Épargne", "Alice Martin"))
+        self.assertEqual((entry["amount"], entry["balance"]["amount"]), (15000, 14500))
+        self.assertEqual(w.journal[5]["allocations"], ((entry["id"], 4, 500),))
+        self.assertEqual([block.property("number") for block, _, _ in w.rows], [1, 2, 3, 4, 5, 6])
+        w.sort_selector.setCurrentText("Date décroissante")
+        self.app.processEvents()
+        self.assertEqual([x["number"] for x in w.journal], [6, 5, 4, 3, 2, 1])
+        self.assertEqual(w.journal[-2]["name"], "Or")
+
     def test_outflow_journal(self):
         w = self.window
         person = self.book.save_scope("person", "Alice")
@@ -255,10 +274,12 @@ class Workflow(unittest.TestCase):
 
         self.dialog(lambda: click(find(w, "Nouvelle sortie")), OutflowForm, cash)
         self.assertEqual(len(w.journal), 4)
+        w.sort_selector.setCurrentText("Date décroissante")
+        self.app.processEvents()
         self.assertEqual(w.journal[0]["day"], "2025-06-02")
         w.direction_selector.setCurrentIndex(2)
         w.search.setText("ab")
-        w.sort_selector.setCurrentIndex(1)
+        w.sort_selector.setCurrentText("Date croissante")
         self.app.processEvents()
         self.assertEqual(w.journal[0]["day"], "2024-01-05")
         self.assertEqual(w.journal[-1]["day"], "2025-06-02")
@@ -277,7 +298,7 @@ class Workflow(unittest.TestCase):
         click(find(w, "Accueil"))
         self.assertEqual(w.findChild(Banner).total, "17 600,00 $")
         click(find(w, "Entrées et Sorties"))
-        self.assertEqual(w.sort_selector.currentIndex(), 1)
+        self.assertEqual(w.sort_selector.currentText(), "Date croissante")
         w.direction_selector.setCurrentIndex(2)
         self.dialog(lambda: click(find(w, "Supprimer")), QDialog, lambda dlg: None)
         self.assertEqual(w.origins[key]["balance"]["amount"], 45000)
@@ -343,7 +364,7 @@ class Workflow(unittest.TestCase):
             )
         )
         self.dialog(
-            lambda: click(find(w, "Voir la fiche")),
+            lambda: click(find(w.rows[1][0], "Voir la fiche")),
             QDialog,
             lambda dlg: self.assertIn("Sortie", dlg.windowTitle()),
         )
@@ -384,6 +405,8 @@ class Workflow(unittest.TestCase):
         self.book.save_outflow(alice, first, "2024-01-02", amount="50")
         w.select(alice, "wallet")
         self.app.processEvents()
+        w.sort_selector.setCurrentText("Date décroissante")
+        self.app.processEvents()
 
         def income(form):
             self.assertTrue(form.cash_name.isVisible())
@@ -393,7 +416,7 @@ class Workflow(unittest.TestCase):
 
         self.dialog(w.new_asset, AssetForm, income)
         self.assertEqual(w.journal[0]["name"], "Prime")
-        self.assertEqual(w.journal[0]["number"], 2)
+        self.assertEqual(w.journal[0]["number"], 3)
 
         def spend(form):
             self.assertEqual(form.source.count(), 1)
@@ -401,7 +424,7 @@ class Workflow(unittest.TestCase):
             form.money.setText("101")
             self.assertIn("−101,00", form.preview.text())
             self.assertIn("N° 1 · 100,00", form.breakdown.text())
-            self.assertIn("N° 2 · 1,00", form.breakdown.text())
+            self.assertIn("N° 3 · 1,00", form.breakdown.text())
             self.assertFalse(form.description.text())
             form.description.setText("Courses")
 
@@ -410,23 +433,72 @@ class Workflow(unittest.TestCase):
         self.assertEqual(w.journal[0]["name"], "Courses")
         self.assertEqual(w.origins[first]["balance"]["amount"], 0)
         self.assertEqual(w.journal[1]["balance"]["amount"], 199)
-        w.search.setText("n°2")
-        self.assertEqual(sum(block.isVisible() for block, _, _ in w.rows), 2)
+        self.assertEqual([op["number"] for op in w.journal], [4, 3, 2, 1])
+        labels = [x.text() for x in w.rows[0][0].findChildren(QLabel)]
+        self.assertIn("N° 4", labels)
+        self.assertIn("Depuis les entrées n° 1 et n° 3", labels)
+        for term, expected in [
+            ("n°2", [2]), ("N° 3", [3]), ("sortie n° 4", [4]), ("entrée n° 4", []),
+            ("origine n°1", [4, 2]), ("origine n° 3", [4]),
+        ]:
+            w.search.setText(term)
+            self.assertEqual([b.property("number") for b, _, _ in w.rows if b.isVisible()], expected)
         w.search.setText("courses")
         self.assertEqual(sum(block.isVisible() for block, _, _ in w.rows), 1)
         self.dialog(
             lambda: click(find(w, "Origines")),
             QDialog,
-            lambda dlg: self.assertEqual(dlg.windowTitle(), "Répartition de la sortie"),
+            lambda dlg: self.assertEqual(dlg.windowTitle(), "Répartition de la sortie n° 4"),
         )
 
         def rename(form):
+            self.assertIn("n° 4", form.windowTitle())
             self.assertEqual(form.description.text(), "Courses")
             form.description.setText("Marché")
 
         self.dialog(lambda: click(find(w, "Modifier")), OutflowForm, rename)
         self.assertEqual(w.journal[0]["name"], "Marché")
+        self.assertEqual(w.journal[0]["number"], 4)
         self.assertEqual(w.journal[1]["balance"]["amount"], 199)
+
+    def test_number_search_is_exact_and_kept_when_reversing_dates(self):
+        alice = self.book.save_scope("person", "Alice")
+        first = self.book.save_asset(alice, "cash", "2026-03-01", "30", "USD")
+        self.book.save_outflow(alice, first, "2026-04-04", amount="5")
+        for day in range(1, 10):
+            self.book.save_asset(alice, "cash", f"2026-01-{day:02}", "1", "USD")
+        w = self.window
+        w.select(alice, "wallet")
+        self.app.processEvents()
+        self.assertEqual(w.journal[0]["number"], 1)
+        w.sort_selector.setCurrentText("Date décroissante")
+        self.app.processEvents()
+        self.assertEqual(w.journal[0]["number"], 11)
+        w.sort_selector.setCurrentText("Date croissante")
+        self.app.processEvents()
+        self.assertEqual([r["number"] for r in w.journal], list(range(1, 12)))
+        w.search.setText("N° 1")
+        self.assertEqual([b.property("number") for b, _, _ in w.rows if b.isVisible()], [1])
+        w.sort_selector.setCurrentText("Date décroissante")
+        self.app.processEvents()
+        self.assertEqual([r["number"] for r in w.journal], list(range(11, 0, -1)))
+        self.assertEqual(w.search.text(), "N° 1")
+
+    def test_new_operation_is_visible_at_the_end_of_the_journal(self):
+        alice = self.book.save_scope("person", "Alice")
+        for _ in range(10):
+            self.book.save_asset(alice, "cash", "2024-01-01", "30", "USD")
+        w = self.window
+        w.select(alice, "wallet")
+        self.app.processEvents()
+        self.dialog(w.new_asset, AssetForm, lambda dlg: dlg.money.setText("40"))
+        self.app.processEvents()
+        self.assertEqual(w.journal[-1]["number"], 11)
+        self.assertFalse(w.rows[-1][0].visibleRegion().isEmpty())
+        self.dialog(lambda: click(find(w, "Nouvelle sortie")), OutflowForm, lambda dlg: dlg.money.setText("5"))
+        self.app.processEvents()
+        self.assertEqual(w.journal[-1]["number"], 12)
+        self.assertFalse(w.rows[-1][0].visibleRegion().isEmpty())
 
     def test_reopen_on_home(self):
         with tempfile.TemporaryDirectory() as folder:

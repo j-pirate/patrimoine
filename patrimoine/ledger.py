@@ -210,30 +210,51 @@ class Ledger:
             with self.db:
                 self.db.executescript(SCHEMA)
                 version = self.db.execute("PRAGMA user_version").fetchone()[0]
-                if version > 3:
+                if version > 4:
                     raise ValueError("Cette base nécessite une version plus récente de Patrimoine.")
-                if version < 3:
-                    self._upgrade()
+                if version < 4:
+                    self._upgrade(version)
         except Exception:
             self.db.close()
             raise
 
-    def _upgrade(self):
-        """Migration atomique depuis 0.1.0 ou la première édition de 0.1.1."""
-        if "number" not in {r["name"] for r in self.db.execute("PRAGMA table_info(asset)")}:
-            self.db.execute("ALTER TABLE asset ADD COLUMN number INTEGER")
-            self.db.execute("""WITH ranked AS (
-                 SELECT id, row_number() OVER (PARTITION BY person ORDER BY id) AS n FROM asset
-                 ) UPDATE asset SET number=(SELECT n FROM ranked WHERE ranked.id=asset.id)""")
-        self.db.execute("CREATE UNIQUE INDEX IF NOT EXISTS by_person ON asset(person,number)")
+    def _upgrade(self, version):
+        """Migrer dans la transaction ouverte avec le schéma, y compris les anciens journaux."""
+        columns = {r["name"] for r in self.db.execute("PRAGMA table_info(asset)")}
+        if "number" in columns:
+            self.db.execute("ALTER TABLE asset RENAME COLUMN number TO sequence")
+        elif "sequence" not in columns:
+            self.db.execute("ALTER TABLE asset ADD COLUMN sequence INTEGER")
+            self.db.execute("UPDATE asset SET sequence=id")
+        self.db.execute("CREATE UNIQUE INDEX IF NOT EXISTS by_person ON asset(person,sequence)")
         self.db.execute("""INSERT OR IGNORE INTO counter(person,last_number)
-                           SELECT person,max(number) FROM asset GROUP BY person""")
+                           SELECT person,max(sequence) FROM asset GROUP BY person""")
         if "description" not in {r["name"] for r in self.db.execute("PRAGMA table_info(outflow)")}:
             self.db.execute("ALTER TABLE outflow ADD COLUMN description TEXT NOT NULL DEFAULT ''")
-        for profile in self.scopes():
-            if profile.kind == "person":
-                self._sync_cash(profile)
-        self.db.execute("PRAGMA user_version=3")
+        self.db.execute("ALTER TABLE outflow ADD COLUMN sequence INTEGER")
+        # Avant la 0.1.3, aucun ordre commun aux deux sens n’était enregistré.
+        # À date égale, les anciennes entrées précèdent les anciennes sorties.
+        old = self.db.execute(
+            "SELECT o.id, a.person FROM outflow o JOIN asset a ON a.id=o.asset_id ORDER BY o.id"
+        ).fetchall()
+        for row in old:
+            self.db.execute(
+                "UPDATE outflow SET sequence=? WHERE id=?", (self._next_sequence(row["person"]), row["id"])
+            )
+        if version < 3:
+            for profile in self.scopes():
+                if profile.kind == "person":
+                    self._sync_cash(profile)
+        self.db.execute("PRAGMA user_version=4")
+
+    def _next_sequence(self, owner):
+        """Ordre de saisie interne et immuable, utilisé uniquement pour départager les dates égales."""
+        return self.db.execute(
+            """INSERT INTO counter(person,last_number) VALUES (?,1)
+               ON CONFLICT(person) DO UPDATE SET last_number=last_number+1
+               RETURNING last_number""",
+            (owner,),
+        ).fetchone()[0]
 
     def close(self):
         self.db.close()
@@ -369,7 +390,7 @@ class Ledger:
         target = key
         rows = self.db.execute(
             f"""SELECT a.*, p.name AS owner, c.name AS currency_name,
-                    o.id AS exit_id, o.day AS exit_day, o.amount AS exit_amount,
+                    o.id AS exit_id, o.sequence AS exit_sequence, o.day AS exit_day, o.amount AS exit_amount,
                     o.quantity AS exit_quantity, o.lots AS exit_lots, o.description AS exit_description
                 FROM asset a JOIN person p ON p.id=a.person
                 JOIN currency c ON c.code=a.code LEFT JOIN outflow o ON o.asset_id=a.id
@@ -392,6 +413,7 @@ class Ledger:
                 exits[key].append(
                     dict(
                         id=r["exit_id"],
+                        sequence=r["exit_sequence"],
                         anchor=r["id"],
                         description=r["exit_description"],
                         day=r["exit_day"],
@@ -470,12 +492,10 @@ class Ledger:
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
             if key is None:
-                serial = self.db.execute("""INSERT INTO counter(person,last_number) VALUES (?,1)
-                    ON CONFLICT(person) DO UPDATE SET last_number=last_number+1
-                    RETURNING last_number""", (owner,)).fetchone()[0]
+                serial = self._next_sequence(owner)
                 new_id = self.db.execute(
                     """INSERT INTO asset(kind,name,day,amount,code,quantity,
-                    unit,country,lots,person,number) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                    unit,country,lots,person,sequence) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
                     args + (serial,),
                 ).lastrowid
                 if kind == "cash":
@@ -517,8 +537,11 @@ class Ledger:
             if item["kind"] == "cash":
                 values = (valid_day(day), str(number(amount)), optional_name(description), entry_id)
                 if key is None:
-                    key = self.db.execute("""INSERT INTO outflow(day,amount,description,asset_id)
-                        VALUES (?,?,?,?)""", values).lastrowid
+                    key = self.db.execute(
+                        """INSERT INTO outflow(day,amount,description,asset_id,sequence)
+                           VALUES (?,?,?,?,?)""",
+                        values + (self._next_sequence(scope.id),),
+                    ).lastrowid
                 elif not self.db.execute("""UPDATE outflow SET day=?,amount=?,description=?
                         WHERE asset_id=? AND id=?""", values + (key,)).rowcount:
                     raise ValueError("Cette sortie ne correspond plus à l’entrée. Rouvrez le journal.")
@@ -535,9 +558,9 @@ class Ledger:
             )
             if key is None:
                 return self.db.execute(
-                    """INSERT INTO outflow(day,amount,quantity,lots,asset_id)
-                    VALUES (?,?,?,?,?)""",
-                    args,
+                    """INSERT INTO outflow(day,amount,quantity,lots,asset_id,sequence)
+                    VALUES (?,?,?,?,?,?)""",
+                    args + (self._next_sequence(scope.id),),
                 ).lastrowid
             self.db.execute(
                 """UPDATE outflow SET day=?, amount=?, quantity=?, lots=?

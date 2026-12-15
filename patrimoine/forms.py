@@ -256,7 +256,7 @@ class AssetForm(Dialog):
     def __init__(self, parent, book, scope, current=None, kind="cash"):
         super().__init__(
             parent,
-            "Modifier l’entrée" if current else "Nouvelle entrée",
+            f"Modifier l’entrée n° {current['number']}" if current else "Nouvelle entrée",
             "Enregistrer" if current else "Ajouter l’entrée",
             width=632,
         )
@@ -458,7 +458,7 @@ class OutflowForm(Dialog):
     def __init__(self, parent, book, scope, entries, current=None):
         super().__init__(
             parent,
-            "Modifier la sortie" if current else "Nouvelle sortie",
+            f"Modifier la sortie n° {current['number']}" if current else "Nouvelle sortie",
             "Enregistrer" if current else "Enregistrer la sortie",
             width=574,
         )

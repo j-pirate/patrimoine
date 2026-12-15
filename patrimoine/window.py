@@ -1,10 +1,11 @@
 """Navigation, consultation et commandes de l’application."""
 
+import re
 import sqlite3
 from datetime import date, datetime
 from pathlib import Path
 
-from PyQt5.QtCore import Qt
+from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QIcon, QKeySequence
 from PyQt5.QtWidgets import (
     QFileDialog,
@@ -49,6 +50,7 @@ PAGES = {
     "currency": "Devises",
 }
 LOGO = Path(__file__).with_name("patrimoine.svg")
+REFERENCE = re.compile(r"(?:(entrée|sortie|origines?)\s+)?n[°º]\s*([0-9]+)")
 
 
 def asset_info(item, hidden=False):
@@ -89,7 +91,7 @@ class MainWindow(QMainWindow):
         self.page = "home"
         self.category = None
         self.hidden = False
-        self.ascending = False
+        self.ascending = True
         self.direction = None
         self.term = ""
         self.setMinimumSize(820, 540)
@@ -386,8 +388,8 @@ class MainWindow(QMainWindow):
         controls.addWidget(self.direction_selector)
         self.sort_selector = Combo()
         self.sort_selector.setAccessibleName("Trier par date")
-        self.sort_selector.addItems(["Date décroissante", "Date croissante"])
-        self.sort_selector.setCurrentIndex(int(self.ascending))
+        self.sort_selector.addItems(["Date croissante", "Date décroissante"])
+        self.sort_selector.setCurrentIndex(0 if self.ascending else 1)
         self.sort_selector.currentIndexChanged.connect(self.change_order)
         controls.addWidget(self.sort_selector)
         self.content.addLayout(controls)
@@ -406,8 +408,17 @@ class MainWindow(QMainWindow):
         self.filter_items(self.term)
 
     def change_order(self, index):
-        self.ascending = bool(index)
+        self.ascending = index == 0
         self.redraw()
+
+    def reveal_movement(self, key, *, debit):
+        """Faire défiler jusqu’à la nouvelle opération, même en tri croissant."""
+        if self.page != "wallet" or not self.items:
+            return
+        for item, (block, _, _) in zip(self.journal, self.rows, strict=True):
+            if (item["outflow_id"] is not None) == debit and item["id"] == key:
+                self.view.ensureWidgetVisible(block, 0, 12)
+                return
 
     def movement_row(self, item):
         kind = item["kind"]
@@ -417,11 +428,23 @@ class MainWindow(QMainWindow):
         currency = self.codes[item["code"]]["symbol"]
         background = card()
         background.setProperty("direction", "out" if debit else "in")
+        background.setProperty("number", item["number"])
         bar = row(background, 10, (15, 13, 12, 13))
         bar.addWidget(tile(kind, 38))
         if self.group:
             detail = f"{detail}  ·  {item['owner']}"
         identity = pair(name, detail)
+        parts = item.get("allocations", ())
+        if debit:
+            numbers = [n for _, n, _ in parts] or [source["number"]]
+            if len(numbers) == 1:
+                caption = f"Depuis l’entrée n° {numbers[0]}"
+            elif len(numbers) == 2:
+                caption = f"Depuis les entrées n° {numbers[0]} et n° {numbers[1]}"
+            else:
+                caption = f"Depuis {len(numbers)} entrées"
+            identity.addWidget(label(caption, 12, MUTED, wrap=True))
+            background.setProperty("origins", numbers)
         if not debit and item["outflows"]:
             rest = source["balance"]
             if available(source):
@@ -438,16 +461,8 @@ class MainWindow(QMainWindow):
         direction = layout(gap=4)
         section = pill("Sortie", DANGER, "#fdeeec") if debit else pill("Entrée")
         direction.addWidget(section, 0, Qt.AlignLeft)
-        parts = item.get("allocations", ())
-        numbers = [n for _, n, _ in parts] or [source["number"]]
-        ref = "  ".join(f"N° {n}" for n in numbers)
-        if len(numbers) > 2:
-            caption = f"{len(numbers)} entrées"
-        elif len(numbers) == 2:
-            caption = f"N° {numbers[0]} et {numbers[1]}"
-        else:
-            caption = f"Entrée n° {numbers[0]}" if debit else ref
-        direction.addWidget(label(caption, 12, MUTED, wrap=True))
+        ref = f"N° {item['number']}"
+        direction.addWidget(label(ref, 13, MUTED, True, wrap=True))
         bar.addLayout(direction, 2)
         bar.addLayout(pair(readable(item), item["code"], 14), 2)
         amount = MASK if self.hidden else ("−" if debit else "+") + money(item["amount"], currency)
@@ -492,12 +507,26 @@ class MainWindow(QMainWindow):
         self.term = term
         self.category = self.filter_selector.currentData()
         self.direction = self.direction_selector.currentData()
+        query = term.strip().casefold()
+        ref = REFERENCE.fullmatch(query)
+        if ref:
+            prefix, digits = ref.groups()
+            serial = digits.lstrip("0") or "0"
+            expected = {"entrée": "in", "sortie": "out"}.get(prefix)
         found = False
         for block, kind, record in self.rows:
+            if not ref:
+                matches = query in record
+            elif prefix in ("origine", "origines"):
+                matches = any(str(n) == serial for n in block.property("origins") or [])
+            else:
+                matches = str(block.property("number")) == serial and (
+                    expected is None or block.property("direction") == expected
+                )
             show = (
                 (not self.category or kind == self.category)
                 and (not self.direction or self.direction == block.property("direction"))
-                and term.strip().casefold() in record
+                and matches
             )
             block.setVisible(show)
             found |= show
@@ -507,9 +536,9 @@ class MainWindow(QMainWindow):
         source = self.origins[item.get("entry_id", item["id"])]
         debit = item.get("outflow_id") is not None
         parts = item.get("allocations")
-        title = f"Sortie liée à l’entrée n° {source['number']}" if debit else f"Entrée n° {source['number']}"
+        title = f"Sortie n° {item['number']}" if debit else f"Entrée n° {source['number']}"
         if parts:
-            title = "Répartition de la sortie"
+            title = f"Répartition de la sortie n° {item['number']}"
         dlg = Dialog(self, title, "Fermer")
         dlg.body.addLayout(pair(*asset_info(item, self.hidden)))
         dlg.body.addLayout(pair(TITLES[item["kind"]], f"{item['owner']}  ·  {readable(item)}"))
@@ -524,13 +553,13 @@ class MainWindow(QMainWindow):
                 amount = MASK if self.hidden else money(used, symbol)
                 balance = MASK if self.hidden else money(credit["balance"]["amount"], symbol)
                 dlg.body.addLayout(pair(
-                    f"N° {serial}  ·  {name}",
+                    f"Entrée n° {serial}  ·  {name}",
                     f"{readable(credit)}  ·  Prélevé {amount}  ·  Solde actuel {balance}",
                 ))
             dlg.cancel.hide()
             dlg.exec_()
             return
-        dlg.body.addLayout(pair(value, f"Entrée du {readable(source)}  ·  {item['code']}"))
+        dlg.body.addLayout(pair(value, f"Entrée n° {source['number']} du {readable(source)}  ·  {item['code']}"))
         balance = source["balance"]
         rest = MASK if self.hidden else money(balance["amount"], symbol)
         dlg.body.addWidget(line())
@@ -559,20 +588,25 @@ class MainWindow(QMainWindow):
                 self.direction = None
             if self.category and self.category != form.item["kind"]:
                 self.category = None
-            if not current:
+            moved = not current or form.day.date().toString(Qt.ISODate) != current["day"]
+            if moved:
                 self.term = ""
             self.redraw(keep_scroll=bool(current))
+            if moved:
+                QTimer.singleShot(0, lambda: self.reveal_movement(form.result_value, debit=True))
 
     def remove_outflow(self, item):
         name = asset_info(item)[0]
         if confirm(
             self,
-            "Supprimer cette sortie ?",
+            f"Supprimer la sortie n° {item['number']} ?",
             f"La sortie du {readable(item)} pour « {name} » sera annulée. "
             "Les soldes concernés seront recalculés.",
             "Supprimer",
             lambda: self.book.delete_outflow(self.scope, item["entry_id"], item["outflow_id"]),
         ):
+            if REFERENCE.fullmatch(self.term.strip().casefold()):
+                self.term = ""
             self.redraw(keep_scroll=True)
 
     def new_asset(self):
@@ -598,6 +632,8 @@ class MainWindow(QMainWindow):
                 self.category = form.kind
         if saved or self.book.currencies() != self.codes:
             self.redraw(keep_scroll=bool(item))
+        if saved and self.page == "wallet" and (not item or form.day.date().toString(Qt.ISODate) != item["day"]):
+            QTimer.singleShot(0, lambda: self.reveal_movement(form.result_value, debit=False))
 
     def delete_item(self, item):
         name = asset_info(item)[0]
@@ -610,11 +646,13 @@ class MainWindow(QMainWindow):
             return
         if confirm(
             self,
-            "Supprimer cette entrée ?",
+            f"Supprimer l’entrée n° {item['number']} ?",
             f"« {name} » sera retiré du patrimoine de {self.scope.name}.",
             "Supprimer",
             lambda: self.book.delete_asset(self.scope, item["id"]),
         ):
+            if REFERENCE.fullmatch(self.term.strip().casefold()):
+                self.term = ""
             self.redraw(keep_scroll=True)
 
     def profiles(self):
@@ -741,7 +779,8 @@ class MainWindow(QMainWindow):
         dlg.body.addLayout(
             pair(
                 "Entrées et Sorties",
-                "Cliquez sur Sortir à côté d’une entrée. Choisissez la date et la quantité ou le montant à retirer. "
+                "Les numéros suivent les dates de chaque profil. À date égale, l’ordre de saisie départage les opérations. "
+                "Recherchez « n° 3 » pour l’opération ou « origine n° 3 » pour les sorties associées. "
                 "Le numéraire est prélevé par ancienneté dans la devise choisie. Les autres retraits restent liés au lot sélectionné.",
             )
         )

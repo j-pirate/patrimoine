@@ -2,20 +2,18 @@
 
 Application de bureau en français pour suivre un patrimoine individuel ou familial sur **Pop!_OS 22.04 LTS x86_64**. Elle fonctionne hors ligne et enregistre les données sur cet ordinateur.
 
-## Installation de la 0.1.2 du 15 décembre 2026
+## Installation de la 0.1.3 du 15 décembre 2026
 
-[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.2/patrimoine_0.1.2_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v0.1.2) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.2/SHA256SUMS)
+[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.3/patrimoine_0.1.3_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v0.1.3) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.3/SHA256SUMS)
 
-La 0.1.2 reprend la version 0.1.1-1 sous son nouveau numéro. Les deux utilisent la même base.
+**Mise à jour.** Utilisez **? → Sauvegarder la base**, fermez toutes les fenêtres de Patrimoine et installez ce paquet directement, y compris depuis la 0.1.1-1 (renommée 0.1.2). Gardez la sauvegarde pour tout retour à une version précédente.
 
-**Depuis la 0.1.0 ou la 0.1.1**, utilisez **? → Sauvegarder la base**, fermez toutes les fenêtres de Patrimoine et installez ce paquet par-dessus. Gardez cette sauvegarde pour tout retour à une version précédente.
-
-Au premier lancement, chaque profil reçoit ses propres numéros d’entrée. L’application recalcule la répartition des anciennes sorties de numéraire par ordre de date. Les soldes par entrée peuvent changer. Les dates, les montants des opérations et les totaux par devise sont conservés.
+**Anciennes opérations.** La première ouverture recalcule les numéros d’après les dates et conserve les montants, les dates et les totaux. Les anciennes versions ne mémorisaient pas l’ordre de saisie commun aux entrées et sorties. Pour les anciennes opérations d’un même jour, les entrées précèdent donc les sorties.
 
 Ouvrez le fichier avec l’installateur de Pop!_OS ou exécutez cette commande depuis le dossier du téléchargement.
 
 ```sh
-sudo apt install ./patrimoine_0.1.2_all.deb
+sudo apt install ./patrimoine_0.1.3_all.deb
 ```
 
 Le suffixe `all` désigne un paquet indépendant de l’architecture. APT installe les bibliothèques adaptées à votre machine. Si vous avez aussi téléchargé `SHA256SUMS`, vérifiez le paquet avec `sha256sum -c SHA256SUMS` avant l’installation.
@@ -35,9 +33,17 @@ Ouvrez **Patrimoine** depuis le menu des applications ou lancez `patrimoine` san
 
 ## Entrées et Sorties
 
-**Nouvelle entrée** enregistre un achat ou une somme reçue. Chaque profil commence au **n° 1**, toutes catégories confondues. Les numéros suivent l’ordre de création et restent fixes après un tri, une correction ou une suppression. Les numéros supprimés ne sont pas réutilisés.
+Chaque profil a **une suite chronologique unique** pour les entrées et les sorties, toutes catégories confondues. La plus ancienne opération porte le n° 1. Les nouvelles opérations du même jour sont départagées par ordre de saisie.
 
-**Nouvelle sortie** permet de choisir une devise ou un bien. Le bouton **Sortir** présélectionne la devise pour le numéraire ou le lot pour les autres actifs. Saisissez une date et une valeur positive. Le journal affiche la déduction en rouge avec un signe moins.
+Si A du 03/02/2026 est seule, elle porte le n° 1. En ajoutant B du 02/02/2026, B prend le n° 1 et A passe au n° 2. Une suppression ou une correction de date recalcule aussi les numéros. Les liens entre les opérations utilisent des identifiants internes stables.
+
+Le journal s’ouvre en **Date croissante**. Le tri inverse et les filtres conservent les numéros. La recherche `n° 2` retrouve l’opération n° 2 et `origine n° 2` les sorties qui utilisent cette entrée.
+
+Dans l’exemple d’Alice, **Or** du 18 juin 2024 porte le n° 2. **Épargne** du 2 novembre 2025 porte le n° 4. La sortie **Vacances** n° 6 prélève 500 € sur le n° 4 et laisse 14 500 €.
+
+![Journal d’Alice dans l’ordre chronologique](docs/mouvements.png)
+
+**Nouvelle entrée** enregistre un achat ou une somme reçue. **Nouvelle sortie** permet de choisir une devise ou un bien. Le bouton **Sortir** présélectionne la devise pour le numéraire ou le lot pour les autres actifs. Saisissez une date et une valeur positive. Le journal affiche la déduction en rouge avec un signe moins.
 
 ### Numéraire
 
@@ -45,14 +51,14 @@ Le champ **Nom ou descriptif** est facultatif pour les entrées et les sorties. 
 
 Chaque dépense utilise d’abord l’entrée la plus ancienne du même profil dans la même devise. À date égale, l’ordre de création départage les entrées. Le tri du journal ne change jamais ce calcul.
 
-| Opération | Reste sur le n° 1 | Reste sur le n° 2 |
+| Opération | Reste sur le n° 1 | Reste sur le n° 3 |
 | --- | ---: | ---: |
-| Entrée de 150 $ | 150 $ | — |
-| Sortie de 50 $ | 100 $ | — |
-| Entrée de 200 $ | 100 $ | 200 $ |
-| Sortie de 101 $ | 0 $ | 199 $ |
+| N° 1 · Entrée de 150 $ | 150 $ | — |
+| N° 2 · Sortie de 50 $ | 100 $ | — |
+| N° 3 · Entrée de 200 $ | 100 $ | 200 $ |
+| N° 4 · Sortie de 101 $ | 0 $ | 199 $ |
 
-L’aperçu indique les 100 $ pris sur le n° 1 et le dollar pris sur le n° 2. La sortie reste sur [une seule ligne du journal](docs/soldes.png). Cliquez sur **Origine** ou **Origines** pour revoir le détail.
+L’aperçu indique les 100 $ pris sur le n° 1 et le dollar pris sur le n° 3. La sortie reste sur [une seule ligne du journal](docs/soldes.png). Cliquez sur **Origine** ou **Origines** pour revoir le détail.
 
 ![Aperçu de la répartition d’une sortie de 101 dollars](docs/numeraire.png)
 
@@ -61,9 +67,7 @@ L’aperçu indique les 100 $ pris sur le n° 1 et le dollar pris sur le n° 2. 
 - **Métaux et cryptomonnaies** — Retirez une quantité dans l’unité d’origine. La valeur déduite suit la proportion du prix d’achat.
 - **Immobilier** — Le lot AB de trois garages en France achetés 45 000 € garde deux garages et 30 000 € après une sortie. Le pays et le type proviennent de l’entrée. Pour un lot de plusieurs types, indiquez la part du prix d’achat des biens retirés. Le dernier retrait solde le lot.
 
-![Journal d’Alice avec une sortie de 500 € et un garage retiré du lot AB](docs/mouvements.png)
-
-**Dates et tri.** Une sortie peut avoir lieu le jour de l’entrée ou après. Choisissez **Date décroissante** (récent d’abord) ou **Date croissante** (ancien d’abord). Combinez le tri avec la recherche, la catégorie et le filtre Entrées ou Sorties. Toutes les opérations enregistrées comptent immédiatement dans le solde, quelle que soit leur date.
+**Dates.** Une sortie peut avoir lieu le jour de l’entrée ou après. Toutes les opérations enregistrées comptent immédiatement dans le solde, quelle que soit leur date.
 
 **Limites.** Le disponible tient compte des sorties futures déjà saisies. Une entrée à venir ne peut pas financer une dépense antérieure. Pour les biens, les limites s’appliquent séparément par lot et par type, même si deux lots ont le même nom. **Tout retirer** utilise le solde disponible. Une entrée soldée reste consultable.
 

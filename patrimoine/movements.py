@@ -118,8 +118,22 @@ def allocate_cash(credits, debits):
     return allocations
 
 
+def number_movements(entries, exits):
+    """Numéroter par profil avant de répartir les sorties ou de filtrer le journal."""
+    by_owner = defaultdict(list)
+    for entry in entries.values():
+        rows = by_owner[entry["person"]]
+        rows.append(entry)
+        rows.extend(exits.get(entry["id"], ()))
+    for rows in by_owner.values():
+        rows.sort(key=lambda row: (row["day"], row["sequence"]))
+        for number, row in enumerate(rows, start=1):
+            row["number"] = number
+
+
 def reconcile_portfolio(entries, exits):
     """Une seule sortie enregistrée, une part imputée à chaque entrée concernée."""
+    number_movements(entries, exits)
     pools = defaultdict(list)
     for entry in entries.values():
         if entry["kind"] == "cash":
@@ -164,7 +178,22 @@ def cash_limit(credits, day, excluding=None):
 
 
 def preview_cash(credits, day, amount, key=None):
-    history = cash_history(credits, key)
+    history = cash_history(credits)
+    if key is not None:
+        original = next((out for out in history if out["id"] == key), None)
+        if original is None:
+            raise ValueError("Cette sortie a changé. Rouvrez le journal.")
+        history.remove(original)
+        if original["day"] != day:
+            # Une sortie déplacée fait varier d’un rang les entrées qu’elle franchit.
+            before = (original["day"], original["sequence"])
+            after = (day, original["sequence"])
+            adjusted = []
+            for entry in credits:
+                position = (entry["day"], entry["sequence"])
+                serial = entry["number"] - (before < position) + (after < position)
+                adjusted.append(dict(entry, number=serial))
+            credits = adjusted
     candidate = key if key is not None else max((out["id"] for out in history), default=0) + 1
     history.append(dict(day=day, amount=amount, id=candidate))
     return allocate_cash(credits, history)[candidate]
@@ -182,6 +211,4 @@ def movements(entries, ascending=False):
                     continue
                 out = dict(out, amount=out["total"], name=out["description"])
             rows.append(dict(base, **out, outflow_id=out["id"]))
-    return sorted(
-        rows, key=lambda r: (r["day"], r["entry_id"], r["outflow_id"] or 0), reverse=not ascending
-    )
+    return sorted(rows, key=lambda row: (row["day"], row["number"], row["person"]), reverse=not ascending)
