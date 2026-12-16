@@ -2,18 +2,18 @@
 
 Application de bureau en français pour suivre un patrimoine individuel ou familial sur **Pop!_OS 22.04 LTS x86_64**. Elle fonctionne hors ligne et enregistre les données sur cet ordinateur.
 
-## Installation de la 0.1.4 du 15 décembre 2026
+## Installation de la 0.1.5 du 16 décembre 2026
 
-[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.4/patrimoine_0.1.4_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v0.1.4) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.4/SHA256SUMS)
+[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.5/patrimoine_0.1.5_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v0.1.5) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.5/SHA256SUMS)
 
-Avant la mise à jour, sauvegardez vos données avec **? → Sauvegarder la base** dans la 0.1.3 ou une version antérieure, puis fermez toutes les fenêtres de Patrimoine. La 0.1.4 conserve le format de la base de la 0.1.3 et retrouve vos données au lancement.
+Avant la mise à jour, sauvegardez vos données avec **? → Exporter les données** dans la 0.1.4 ou **? → Sauvegarder la base** dans les versions plus anciennes. Conservez le fichier `.sqlite3` et fermez toutes les fenêtres de Patrimoine. Au premier lancement, la 0.1.5 ajoute les tables des loyers à la base existante. Gardez votre sauvegarde pour tout retour à la 0.1.4.
 
 Si vous venez d’une version antérieure à la 0.1.3, la première ouverture recalcule les numéros dans l’ordre des dates. Pour les anciennes opérations d’un même jour, les entrées précèdent les sorties car ces versions ne mémorisaient pas l’ordre commun de saisie.
 
 Ouvrez le fichier avec l’installateur de Pop!_OS ou exécutez cette commande depuis le dossier du téléchargement.
 
 ```sh
-sudo apt install ./patrimoine_0.1.4_all.deb
+sudo apt install ./patrimoine_0.1.5_all.deb
 ```
 
 Le suffixe `all` désigne un paquet indépendant de l’architecture. APT installe les bibliothèques adaptées à votre machine. Si vous avez aussi téléchargé `SHA256SUMS`, vérifiez le paquet avec `sha256sum -c SHA256SUMS` avant l’installation.
@@ -77,6 +77,43 @@ L’aperçu indique les 100 $ pris sur le n° 1 et le dollar pris sur le n° 3. 
 
 Une sortie retire une valeur du patrimoine. Pour enregistrer une vente, ajoutez séparément le montant encaissé en numéraire.
 
+## Loyers
+
+Dans **Loyers** (Ctrl+5), sélectionnez un profil individuel. **Biens** reprend les biens immobiliers encore détenus. Un groupe permet de consulter et d’exporter les locations de ses membres en lecture seule.
+
+**Le suivi est indépendant du patrimoine.** Cocher un loyer ne crée aucune entrée de numéraire et ne modifie ni les soldes, ni les numéros du journal. Pour comptabiliser un encaissement, saisissez-le séparément dans **Entrées et Sorties**.
+
+### Mettre un ou plusieurs biens en location
+
+1. Cliquez sur **Nouvelle location** ou sur **Louer** à côté d’un [bien libre](docs/biens.png).
+2. Indiquez le locataire, le début de location, le loyer mensuel HT, le **montant** de TVA (vide si nul) et la devise. Pour 120 € HT et 24 € de TVA, le TTC est de 144 €. Le code de la devise peut être saisi librement sur trois lettres et ne change aucun taux.
+3. [Cochez les biens](docs/location.png), même sur plusieurs pages ou dans plusieurs lots. Cliquez sur **Créer la location**. La fiche comporte un seul loyer pour l’ensemble. Pour des paiements séparés, créez des fiches distinctes.
+
+Les numéros distinguent les biens d’un même type dans un lot. Ainsi, vous pouvez louer les garages 1 et 3 du lot AB et laisser le 2 libre. Un même bien ne peut pas être loué deux fois aux mêmes dates. La location commence au plus tôt à l’achat.
+
+### Suivre les paiements
+
+Dans **Locations**, **Fiche** affiche les douze mois de l’année choisie. Utilisez les flèches pour changer d’année. Les mois hors location sont grisés. Un mois commencé apparaît dans le suivi, sans prorata automatique.
+
+- Cochez le mois réglé, puis **Ajouter une date** si vous connaissez la date du versement. Vous pouvez enregistrer en février le paiement d’un loyer de janvier sur la case **Janvier**.
+- Cliquez sur la date pour la corriger ou la retirer. Décochez le mois pour le marquer non payé. Chaque changement est enregistré immédiatement.
+
+![Suivi de deux biens loués ensemble, avec les dates de paiement](docs/loyers.png)
+
+### Libérer les biens et conserver l’historique
+
+**Fiche → Terminer** permet d’indiquer le **premier jour libre**. Pour un départ le 31 mars au soir, choisissez le 1er avril. Les biens peuvent être reloués dès ce jour. La fiche reste dans **Historique**, où vous pouvez encore enregistrer un règlement tardif. Vous pouvez aussi fixer cette date dès la création.
+
+**Modifier** corrige la fiche entière. Pour changer de locataire ou de biens, terminez la location et créez-en une autre. Une correction des dates qui exclurait un mois déjà payé est refusée.
+
+Une sortie immobilière ne clôture aucune location. Vérifiez la date de libération des biens vendus. Le journal ne précise pas quel garage a été vendu dans un lot. **Biens** conserve donc en priorité les numéros loués. Les fiches gardent les noms et les types de biens d’origine.
+
+### Exporter les loyers
+
+**Exporter les loyers** crée un tableur `.ods` pour le profil ou le groupe sélectionné, historique compris. Il contient **Locations** (une ligne par fiche), **Biens loués** (une ligne par bien et par location) et **Loyers** (une ligne par mois avec le statut et la date du paiement). Pour les locations sans fin prévue, le suivi exporté va jusqu’en décembre de la dernière année concernée, au minimum l’année en cours. Les autres données patrimoniales restent exclues.
+
+Pour tout restaurer, utilisez la [sauvegarde complète](#exporter-et-restaurer-ses-données).
+
 ## Fiches d’actifs
 
 | Catégorie | Champs | Valeur retenue |
@@ -97,7 +134,7 @@ Dans **Profils et groupes**, cliquez sur **Créer un groupe**, donnez-lui un nom
 
 Un membre peut appartenir à plusieurs groupes. Modifier ou supprimer le groupe conserve tous les profils et leurs fiches. Pour un bien commun, saisissez uniquement la part de chaque personne ou inscrivez le bien une fois chez un seul membre.
 
-Un profil peut être supprimé si son historique est vide et s’il n’appartient à aucun groupe. Même soldée, une entrée bloque la suppression. Pour retirer un membre d’un groupe de deux, ajoutez un autre profil ou supprimez le groupe.
+Un profil peut être supprimé si ses historiques d’opérations et de locations sont vides et s’il n’appartient à aucun groupe. Une entrée soldée ou une location terminée bloque aussi sa suppression. Pour retirer un membre d’un groupe de deux, ajoutez un autre profil ou supprimez le groupe.
 
 ## Devises et calculs
 
@@ -118,12 +155,12 @@ Appuyez sur **F1** ou cliquez sur **?**, puis sur **Exporter les données**. Cho
 
 | Fichier | Utilisation |
 | --- | --- |
-| `.sqlite3` | **À conserver pour tout restaurer.** Patrimoine rouvre la copie, contrôle son intégrité et compare les champs des neuf tables à la base d’origine. |
+| `.sqlite3` | **À conserver pour tout restaurer.** Patrimoine rouvre la copie, contrôle son intégrité et compare les champs des douze tables à la base d’origine. |
 | `.ods` | Consultation dans LibreOffice Calc. Décochez l’option pour créer uniquement la sauvegarde. |
 
-La sauvegarde inclut **tous les profils**, même vides, les groupes et leurs membres, les devises et taux, les entrées et sorties avec leurs dates, descriptifs, montants exacts, quantités, unités, pays et types de biens. Elle conserve les liens, les identifiants, les compteurs, l’ordre de saisie et la dernière sélection. Les numéros chronologiques, soldes et répartitions des retraits sont recalculés à partir de ces données.
+La sauvegarde inclut **tous les profils**, même vides, les groupes et leurs membres, les devises et taux, les entrées et sorties avec leurs dates, descriptifs, montants exacts, quantités, unités, pays et types de biens. Elle inclut aussi les locations en cours, futures et terminées, les biens associés, les locataires, les loyers HT, la TVA, les mois réglés et les dates de paiement. Elle conserve les liens, les identifiants, les compteurs, l’ordre de saisie et la dernière sélection. Les numéros chronologiques, soldes et répartitions des retraits sont recalculés à partir de ces données.
 
-**Confidentialité.** Les filtres et le bouton œil ne limitent pas l’export. La base et les deux fichiers contiennent les montants en clair. Gardez une copie du `.sqlite3` sur un support protégé. En mode exemple, l’export contient uniquement les données fictives.
+**Confidentialité.** Les filtres et le bouton œil ne limitent pas l’export. La base et les exports contiennent les montants et les noms des locataires en clair. Gardez une copie du `.sqlite3` sur un support protégé. En mode exemple, l’export contient uniquement les données fictives.
 
 ![Choix de la sauvegarde et du tableur dans l’aide](docs/sauvegarde.png)
 
@@ -132,6 +169,7 @@ La sauvegarde inclut **tous les profils**, même vides, les groupes et leurs mem
 - **Journal** contient une ligne par opération, avec son numéro et son montant signé. **Soldes** indique le reste par entrée. **Origines** détaille les prélèvements. Ainsi, une sortie de 101 $ figure une fois dans le journal et peut avoir deux origines de 100 $ et 1 $.
 - **Immobilier** détaille chaque type de bien d’un lot. **Totaux** récapitule les soldes par devise et les conversions par profil et par groupe. Additionner les groupes à leurs membres compterait les mêmes biens deux fois.
 - **Profils**, **Groupes** et **Devises** recensent les personnes, les appartenances et les taux. Les valeurs dépassant la précision de Calc sont écrites en texte pour conserver tous les chiffres.
+- Les trois onglets du [suivi des loyers](#exporter-les-loyers) couvrent ici tous les profils.
 
 Les modifications du tableur restent dans celui-ci. Si sa création échoue après la vérification de la sauvegarde, le fichier `.sqlite3` reste utilisable.
 
@@ -139,7 +177,9 @@ Les modifications du tableur restent dans celui-ci. Si sa création échoue apr�
 
 1. Quittez l’exemple et fermez les autres fenêtres de Patrimoine. Dans **? → Importer une sauvegarde**, sélectionnez le fichier `.sqlite3` créé par Patrimoine, y compris avec une version antérieure depuis la 0.1.0.
 2. Après vérification du fichier, [comparez les deux récapitulatifs](docs/import.png). **Annuler** conserve l’état actuel.
-3. Si vous cliquez sur **Remplacer les données**, Patrimoine crée une copie de sécurité, remplace toute la base sans fusion, y compris les devises et les taux, puis revient à l’accueil. Le fichier importé reste intact. En cas d’échec, les données actuelles sont conservées.
+3. Si vous cliquez sur **Remplacer les données**, Patrimoine crée une copie de sécurité, remplace toute la base sans fusion, y compris les devises, les taux et les locations, puis revient à l’accueil. Le fichier importé reste intact. En cas d’échec, les données actuelles sont conservées.
+
+Importer une sauvegarde antérieure à la 0.1.5 remplace aussi les locations actuelles par un historique vide.
 
 **Pour annuler un import**, réimportez le fichier `avant-import-…sqlite3` dont le chemin s’affiche à la fin de l’opération. Il se trouve dans le dossier `sauvegardes/` à côté de la base.
 
@@ -153,9 +193,9 @@ Si l’application ne démarre plus, fermez-la, renommez le dossier `patrimoine`
 
 | Touches | Action |
 | --- | --- |
-| Ctrl+1 à Ctrl+4 | Accueil, Entrées et Sorties, Profils et groupes, Devises |
+| Ctrl+1 à Ctrl+5 | Accueil, Entrées et Sorties, Profils et groupes, Devises, Loyers |
 | Ctrl+N | Ajouter une entrée depuis Accueil ou Entrées et Sorties |
-| Ctrl+H | Afficher ou masquer les montants sur l’accueil et dans le journal. Les formulaires de modification les affichent toujours. |
+| Ctrl+H | Afficher ou masquer les montants sur l’accueil, dans le journal et dans les loyers. Les formulaires de modification les affichent toujours. |
 | F1 | Aide, export, import et exemple |
 | Échap | Annuler le formulaire ouvert |
 
@@ -175,6 +215,7 @@ Les tests utilisent une base temporaire et le mode Qt hors écran. La constructi
 | Emplacement | Rôle |
 | --- | --- |
 | `patrimoine/ledger.py` | Schéma SQLite, validations, calculs et sauvegarde |
+| `patrimoine/rentals.py`, `rent_ui.py` | Biens, locations et règlements mensuels |
 | `patrimoine/transfer.py` | Validation, compatibilité et restauration des sauvegardes |
 | `patrimoine/spreadsheet.py` | Création du tableur OpenDocument |
 | `patrimoine/movements.py` | Rapprochement des sorties, soldes et tri du journal |

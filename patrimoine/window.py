@@ -25,6 +25,7 @@ from .example import example
 from .forms import AssetForm, CurrencyForm, Dialog, OutflowForm, ScopeForm, confirm, entry, inform
 from .ledger import TITLES, money, plain, summarize
 from .movements import available, movements
+from .rent_ui import RentPage
 from .spreadsheet import write_ods
 from .transfer import counts, read_backup, restore, revision
 from .widgets import (
@@ -53,6 +54,7 @@ PAGES = {
     "wallet": "Entrées et Sorties",
     "group": "Profils et groupes",
     "currency": "Devises",
+    "rent": "Loyers",
 }
 LOGO = Path(__file__).with_name("patrimoine.svg")
 REFERENCE = re.compile(r"(?:(entrée|sortie|origines?)\s+)?n[°º]\s*([0-9]+)")
@@ -73,10 +75,9 @@ def asset_info(item, hidden=False):
 
 def count_text(book):
     values = counts(book)
-    words = ("profil", "groupe", "entrée", "sortie", "devise")
-    return "  ·  ".join(
-        f"{n} {word}{'s' if n > 1 else ''}" for n, word in zip(values, words, strict=True)
-    )
+    words = ("profil", "groupe", "entrée", "sortie", "devise", "location", "règlement")
+    labels = [f"{n} {word}{'s' if n > 1 else ''}" for n, word in zip(values, words, strict=True)]
+    return "  ·  ".join(labels[:5]) + "\n" + "  ·  ".join(labels[5:])
 
 
 def readable(item):
@@ -107,6 +108,7 @@ class MainWindow(QMainWindow):
         self.ascending = True
         self.direction = None
         self.term = ""
+        self.rent_mode = None
         self.setMinimumSize(820, 540)
         size = self.screen().availableGeometry()
         self.resize(min(1200, size.width() - 45), min(800, size.height() - 65))
@@ -127,6 +129,7 @@ class MainWindow(QMainWindow):
 
     def navigate(self, page, category=None):
         self.page = page
+        self.rent_mode = None
         self.category = category
         self.direction = None
         self.term = ""
@@ -161,9 +164,9 @@ class MainWindow(QMainWindow):
         bar.addWidget(inner, 1000)
         bar.addStretch()
         nav = row(inner, 5, (26, 0, 25, 0))
-        mark = QLabel()
-        mark.setPixmap(self.windowIcon().pixmap(38, 38))
-        nav.addWidget(mark)
+        self.mark = QLabel()
+        self.mark.setPixmap(self.windowIcon().pixmap(38, 38))
+        nav.addWidget(self.mark)
         nav.addSpacing(4)
         self.wordmark = label("Patrimoine", 21, bold=True)
         nav.addWidget(self.wordmark)
@@ -195,7 +198,8 @@ class MainWindow(QMainWindow):
         nav.addWidget(line(True))
         nav.addSpacing(4)
         nav.addWidget(button("", self.help, "help", "quiet", "Aide et sauvegarde (F1)", 39, 21))
-        self.wordmark.setVisible(self.width() > 985)
+        self.mark.setVisible(self.width() >= 880)
+        self.wordmark.setVisible(self.width() > 1050)
         parent.addWidget(frame)
 
     def compact_layout(self):
@@ -204,7 +208,8 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if hasattr(self, "wordmark"):
-            self.wordmark.setVisible(self.width() > 985)
+            self.mark.setVisible(self.width() >= 880)
+            self.wordmark.setVisible(self.width() > 1050)
             if self.tight != self.compact_layout():
                 self.redraw(keep_scroll=True)
 
@@ -229,12 +234,13 @@ class MainWindow(QMainWindow):
         outer.addStretch()
         self.content = layout(center, 0, (0, 14, 0, 14) if self.tight else (0, 25, 0, 25))
         self.page_title()
-        if self.page in ("home", "wallet"):
+        if self.page in ("home", "wallet", "rent"):
             self.content.addWidget(
                 Selector(self.options, self.scope, self.select, self.new_profile, self.tight)
             )
             self.content.addSpacing(12 if self.tight else 16)
-        {"home": self.home, "wallet": self.inventory, "group": self.profiles, "currency": self.currencies}[
+        {"home": self.home, "wallet": self.inventory, "group": self.profiles, "currency": self.currencies,
+         "rent": self.rents}[
             self.page
         ]()
         self.content.addStretch()
@@ -262,12 +268,17 @@ class MainWindow(QMainWindow):
                 )
             )
         top.addStretch()
-        if self.page in ("wallet", "home"):
+        if self.page in ("wallet", "home", "rent"):
+            if self.page == "rent" and self.scope:
+                top.addWidget(button("Exporter les loyers", lambda: self.rent_view.export(), "save",
+                                     tip="Tableur du profil ou groupe sélectionné, montants en clair", height=42))
             if self.group:
                 lock = QLabel()
                 lock.setPixmap(glyph("lock", MUTED, 16))
                 top.addWidget(lock)
                 top.addWidget(label("Groupe en lecture seule", 14, MUTED))
+            elif self.scope and self.page == "rent":
+                top.addWidget(button("Nouvelle location", lambda: self.rent_view.new(), "plus", "primary", height=42))
             elif self.scope and self.page == "wallet":
                 top.addWidget(button("Nouvelle sortie", self.outflow, "minus", height=42))
                 top.addWidget(button("Nouvelle entrée", self.new_asset, "plus", "primary", height=42))
@@ -372,6 +383,14 @@ class MainWindow(QMainWindow):
                     1,
                 )
         self.content.addLayout(charts)
+
+    def rents(self):
+        if not self.scope:
+            self.empty("Suivi des loyers", "Créez un profil pour choisir ses biens immobiliers.",
+                       "Créer un profil", self.new_profile)
+            return
+        self.rent_view = RentPage(self)
+        self.content.addWidget(self.rent_view)
 
     def inventory(self):
         if not self.items:
@@ -728,7 +747,7 @@ class MainWindow(QMainWindow):
                 f"Le groupe « {option.name} » sera supprimé. Les profils et leurs actifs seront conservés."
             )
         else:
-            msg = f"Seul un profil sans actif et sans groupe peut être supprimé. Supprimer « {option.name} » ?"
+            msg = f"Seul un profil sans opération, groupe ni location peut être supprimé. Supprimer « {option.name} » ?"
         if confirm(
             self, "Confirmer la suppression", msg, "Supprimer", lambda: self.book.delete_scope(option)
         ):
@@ -787,7 +806,8 @@ class MainWindow(QMainWindow):
         dlg.body.addWidget(label(count_text(self.book), 13, TEAL, True, True))
         dlg.body.addWidget(label(
             "Le fichier .sqlite3 permet de tout restaurer. Les exports contiennent les montants "
-            "même masqués à l’écran. Ils ne sont pas chiffrés.", 13, MUTED, wrap=True,
+            "même masqués à l’écran, les noms des locataires et les paiements. Ils ne sont pas chiffrés.",
+            13, MUTED, wrap=True,
         ))
         sheet = QCheckBox("Créer aussi un tableur LibreOffice (.ods) pour consultation")
         sheet.setChecked(True)
@@ -820,6 +840,13 @@ class MainWindow(QMainWindow):
         )
         dlg.body.addLayout(
             pair(
+                "Loyers",
+                "Choisissez un ou plusieurs biens du profil et ouvrez la fiche pour cocher les mois payés. "
+                "Terminer une location conserve son historique. Les loyers ne modifient pas le patrimoine.",
+            )
+        )
+        dlg.body.addLayout(
+            pair(
                 "Calcul en dollars US",
                 "Les sorties réduisent le patrimoine au coût d’achat. "
                 "Saisissez les taux manuellement dans Devises.",
@@ -828,7 +855,7 @@ class MainWindow(QMainWindow):
         dlg.body.addLayout(
             pair(
                 "Raccourcis",
-                "Ctrl+1 à Ctrl+4 pour changer de page. Ctrl+N pour ajouter un actif. Ctrl+H pour masquer "
+                "Ctrl+1 à Ctrl+5 pour changer de page. Ctrl+N pour ajouter un actif. Ctrl+H pour masquer "
                 "les montants sur l’accueil et la liste. F1 pour l’aide.",
             )
         )

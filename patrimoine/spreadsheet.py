@@ -9,6 +9,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from .ledger import TITLES, plain, summarize
 from .movements import movements
+from .rentals import MONTHS, leases
 
 MIME = "application/vnd.oasis.opendocument.spreadsheet"
 # Les largeurs sont exprimées en centimètres.
@@ -83,6 +84,51 @@ SHEETS = {
     "Profils": (("Profil", "Dernier profil sélectionné"), (6, 6)),
     "Groupes": (("Groupe", "Profil membre", "Dernier groupe sélectionné"), (6, 6, 6)),
     "Devises": (("Code", "Nom", "Symbole", "Valeur d’une unité en USD"), (3, 6, 3, 6)),
+    "Locations": (
+        (
+            "Profil",
+            "Location",
+            "Locataire",
+            "Début",
+            "Premier jour libre",
+            "Statut",
+            "Loyer HT",
+            "TVA",
+            "Loyer TTC",
+            "Devise",
+            "Nombre de biens",
+        ),
+        (4, 3, 5, 3, 4, 3, 4, 4, 4, 2, 3),
+    ),
+    "Biens loués": (
+        (
+            "Profil",
+            "Location",
+            "Locataire",
+            "Identifiant du lot",
+            "Nom du lot",
+            "Pays",
+            "Type de bien",
+            "N° du bien",
+        ),
+        (4, 3, 5, 3, 5, 4, 4, 3),
+    ),
+    "Loyers": (
+        (
+            "Profil",
+            "Location",
+            "Locataire",
+            "Année",
+            "Mois",
+            "Payé",
+            "Date de paiement",
+            "Loyer HT",
+            "TVA",
+            "Loyer TTC",
+            "Devise",
+        ),
+        (4, 3, 5, 2, 3, 2, 4, 4, 4, 4, 2),
+    ),
 }
 
 
@@ -180,6 +226,45 @@ def workbook(book):
                     balance,
                 )
             )
+    sheets.update(rental_workbook(book))
+    return sheets
+
+
+def rental_workbook(book, scope=None):
+    """Un versement par location et par mois, même si plusieurs biens sont loués ensemble."""
+    sheets = {name: [] for name in ("Locations", "Biens loués", "Loyers")}
+    people = dict(book.db.execute("SELECT id,name FROM person"))
+    today = date.today()
+    for lease in leases(book, scope):
+        ref = (people[lease.person], lease.id, lease.tenant)
+        rent = (lease.net, lease.tax, lease.total, lease.code)
+        release = date.fromisoformat(lease.release) if lease.release else None
+        sheets["Locations"].append(
+            (
+                *ref,
+                date.fromisoformat(lease.start),
+                release,
+                lease.state(today.isoformat()),
+                *rent,
+                len(lease.units),
+            )
+        )
+        for unit in lease.units:
+            sheets["Biens loués"].append(
+                (*ref, unit.asset_id, unit.name, unit.country, unit.kind, unit.serial)
+            )
+        for month in lease.months(today.year):
+            day = lease.payments.get(month)
+            sheets["Loyers"].append(
+                (
+                    *ref,
+                    int(month[:4]),
+                    MONTHS[int(month[-2:]) - 1],
+                    "Oui" if month in lease.payments else "Non",
+                    date.fromisoformat(day) if day else None,
+                    *rent,
+                )
+            )
     return sheets
 
 
@@ -262,24 +347,30 @@ def _content(sheets):
     yield f'<?xml version="1.0" encoding="UTF-8"?><office:document-content {ns} office:version="1.2">'
     yield f"<office:automatic-styles>{_styles()}</office:automatic-styles>"
     yield "<office:body><office:spreadsheet>"
-    for name, (labels, widths) in SHEETS.items():
+    for name, rows in sheets.items():
+        labels, widths = SHEETS[name]
         yield f'<table:table table:name="{name}">'
         for width in widths:
             yield f'<table:table-column table:style-name="w{width}"/>'
         yield "<table:table-header-rows><table:table-row>"
         yield "".join(_cell(label, "h") for label in labels)
         yield "</table:table-row></table:table-header-rows>"
-        for i, row in enumerate(sheets[name]):
+        for i, row in enumerate(rows):
             style = "a" if i % 2 == 0 else "b"
             yield "<table:table-row>" + "".join(_cell(v, style) for v in row) + "</table:table-row>"
         yield "</table:table>"
     yield "</office:spreadsheet></office:body></office:document-content>"
 
 
-def write_ods(book, path):
-    """Créer le tableur à partir de la sauvegarde déjà vérifiée, sans écrasement."""
+def write_ods(book, path, *, rental_scope=None):
+    """Créer le tableur complet ou une copie des seuls loyers du profil, sans écrasement."""
     target = Path(path)
-    sheets = workbook(book)
+    if rental_scope is None:
+        sheets = workbook(book)
+    else:
+        with book.db:
+            book.db.execute("BEGIN")
+            sheets = rental_workbook(book, rental_scope)
     target.touch(mode=0o600, exist_ok=False)
     try:
         with ZipFile(target, "w", compression=ZIP_DEFLATED) as archive:

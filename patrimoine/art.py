@@ -31,6 +31,9 @@ PALETTE = {
     "metal": ("#dc8829", "#fff1da"),
 }
 PATHS = {
+    "rent": "M15 14a6 6 0 1 0-5-5L2 17v5h5v-3h3v-3h2l3-3M17 7h.01",
+    "calendar": "M3 5h18v16H3ZM7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2",
+    "left": "m15 6-6 6 6 6",
     "home": "M3 10 12 3 21 10V20Q21 21 20 21H15V14H9V21H4Q3 21 3 20Z",
     "wallet": "M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12a2 2 0 0 0 2 2h15V8m0 4h-5a2 2 0 1 0 0 4h5Z",
     "person": "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-1a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v1",

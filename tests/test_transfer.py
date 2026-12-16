@@ -85,7 +85,7 @@ class Transfer(unittest.TestCase):
         binary = self.file.read_bytes()
         os.chmod(self.file, 0o400)
         with closing(read_backup(self.file, self.live)) as staged:
-            self.assertEqual(counts(staged), (3, 1, 5, 4, 4))
+            self.assertEqual(counts(staged), (3, 1, 5, 4, 4, 0, 0))
             self.assertEqual(dump(self.src), dump(staged))
             safety = restore(self.live, staged, revision(self.live))
         self.assertEqual(self.file.read_bytes(), binary)
@@ -170,6 +170,9 @@ class Transfer(unittest.TestCase):
 
     def test_previous_version_migrates_in_memory_only(self):
         with closing(sqlite3.connect(self.file)) as db, db:
+            db.execute("DROP TABLE rent_payment")
+            db.execute("DROP TABLE lease_unit")
+            db.execute("DROP TABLE lease")
             db.execute("ALTER TABLE outflow DROP COLUMN sequence")
             db.execute("ALTER TABLE asset RENAME COLUMN sequence TO number")
             db.execute("PRAGMA user_version=3")
@@ -184,7 +187,7 @@ class Transfer(unittest.TestCase):
         with closing(Ledger()) as fresh:
             fresh.backup(empty)
         with closing(read_backup(empty)) as preview:
-            self.assertEqual(counts(preview), (0, 0, 0, 0, 1))
+            self.assertEqual(counts(preview), (0, 0, 0, 0, 1, 0, 0))
             self.assertEqual(self.live.scopes()[0].name, "Avant")
             safe = restore(self.live, preview, revision(self.live))
             self.assertEqual(self.live.scopes(), [])

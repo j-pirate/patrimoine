@@ -6,7 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from patrimoine.ledger import Ledger, summarize
+from patrimoine.ledger import SCHEMA_VERSION, Ledger, summarize
 from patrimoine.movements import available, movements
 
 
@@ -186,7 +186,7 @@ class Outflows(unittest.TestCase):
             one = Ledger(path)
             two = Ledger(path)
             self.assertEqual(one.assets(self.alice), self.book.assets(self.alice))
-            self.assertEqual(two.db.execute("PRAGMA user_version").fetchone()[0], 4)
+            self.assertEqual(two.db.execute("PRAGMA user_version").fetchone()[0], SCHEMA_VERSION)
             self.assertTrue(available(two.assets(self.alice)[0]))
             one.save_outflow(self.alice, key, "2025-02-01", lots=[("Garage", 2)])
             with self.assertRaises(ValueError):

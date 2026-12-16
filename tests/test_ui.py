@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import QApplication, QCheckBox, QDialog, QLabel, QPushButto
 from patrimoine.__main__ import application
 from patrimoine.forms import AssetForm, CurrencyForm, OutflowForm, ScopeForm
 from patrimoine.ledger import Ledger, summarize
+from patrimoine.rent_ui import LeaseForm, PaymentDate, ReleaseForm, RentSheet
 from patrimoine.transfer import read_backup
 from patrimoine.widgets import MASK, Banner, Diagram, Selector
 from patrimoine.window import MainWindow
@@ -572,6 +573,159 @@ class Workflow(unittest.TestCase):
                 w.import_backup()
                 choose.assert_not_called()
             self.assertEqual(self.book.scopes(), [])
+
+    def test_create_rental_with_several_units_record_month_and_release(self):
+        w = self.window
+        a = self.book.save_scope("person", "Éloïse")
+        self.book.save_asset(
+            a, "property", "2021-12-01", "45000", "USD", name="AB", country="France",
+            lots=[("Garage", 7), ("Appartement", 2)],
+        )
+        w.select(a, "home")
+        QTest.keyClick(w, Qt.Key_5, Qt.ControlModifier)
+        self.app.processEvents()
+        self.assertEqual(w.page, "rent")
+        self.assertEqual(w.rent_view.size, 9)
+        self.assertEqual(w.view.horizontalScrollBar().maximum(), 0)
+        errors = []
+        steps = []
+
+        def new(form):
+            self.assertIsInstance(form, LeaseForm)
+            form.tenant.setText("Léa Dumas")
+            form.start.setDate(QDate(2023, 10, 10))
+            form.net.setText("750,50")
+            form.tax.setText("150,10")
+            first = list(form.checks.values())[1][0]
+            first.click()
+            click(find(form, "Page suivante"))
+            list(form.checks.values())[1][0].click()
+            self.assertEqual(len(form.selected), 2)
+            self.assertIn("900,60", form.ttc.text())
+            form.submit.click()
+
+        def payment(form):
+            self.assertIsInstance(form, RentSheet)
+            self.assertEqual(len(form.cells), 12)
+            form.year.setValue(2023)
+            self.assertFalse(form.cells[8][1].isEnabled())
+            self.assertTrue(form.cells[9][1].isEnabled())
+            form.cells[9][1].click()
+            self.assertEqual(form.lease.payments, {"2023-10": None})
+
+            def pay(dlg):
+                dlg.day.setDate(QDate(2023, 11, 6))
+
+            self.dialog(lambda: form.cells[9][2].click(), PaymentDate, pay)
+            self.assertIn("06/11/2023", form.cells[9][2].text())
+            form.next.click()
+            self.assertEqual(form.year.value(), 2024)
+            self.assertFalse(form.cells[9][1].isChecked())
+            form.cells[0][1].click()
+            form.prev.click()
+            self.assertTrue(form.cells[9][1].isChecked())
+            find(form, "Terminer").click()
+
+        def release(form):
+            self.assertIsInstance(form, ReleaseForm)
+            form.end.setDate(QDate(2024, 2, 1))
+            form.submit.click()
+
+        def run():
+            dlg = self.app.activeModalWidget()
+            try:
+                steps.pop(0)(dlg)
+                self.assertFalse(dlg.isVisible(), dlg.error.text())
+                if steps:
+                    QTimer.singleShot(0, run)
+            except Exception as exc:
+                errors.append(exc)
+                if dlg:
+                    dlg.reject()
+
+        steps.extend([new, payment, release])
+        QTimer.singleShot(0, run)
+        click(find(w, "Nouvelle location"))
+        if errors:
+            raise errors[0]
+        self.assertEqual(steps, [])
+        self.assertEqual(w.rent_mode, "history")
+        lease = w.rent_view.past[0]
+        self.assertEqual(lease.tenant, "Léa Dumas")
+        self.assertEqual(lease.payments, {"2023-10": "2023-11-06", "2024-01": None})
+        self.assertEqual([u.kind for u in lease.units], ["Garage", "Appartement"])
+        self.assertEqual(len(self.book.assets(a)), 1)
+        self.assertFalse(self.book.assets(a)[0]["outflows"])
+        self.assertTrue(all(not b.occupied for b in w.rent_view.blocks))
+
+    def test_rentals_read_only_group_mask_and_year_boundaries(self):
+        w = self.window
+        w.toggle_demo()
+        self.app.processEvents()
+        click(find(w, "Loyers"))
+        self.assertTrue(w.group)
+        w.toggle_mask()
+        self.app.processEvents()
+        self.assertFalse(any(b.isVisible() and b.text().strip() == "Nouvelle location"
+                             for b in w.findChildren(QPushButton)))
+        record = next(r for r in w.rent_view.records if r.tenant == "Noé Leroy")
+        sheet = RentSheet(w, record, 2025)
+        sheet.show()
+        self.app.processEvents()
+        self.assertTrue(all(not check.isEnabled() for _, check, _, _ in sheet.cells))
+        self.assertFalse(sheet.prev.isEnabled())
+        self.assertTrue(sheet.next.isEnabled())
+        sheet.next.click()
+        self.assertEqual(sheet.year.value(), 2026)
+        self.assertFalse(sheet.next.isEnabled())
+        self.assertEqual(sheet.cells[2][3].text(), "Hors location")
+        self.assertEqual(sum(MASK in field.text() for field in sheet.findChildren(QLabel)), 3)
+        sheet.reject()
+        w.select(w.book.scopes()[0], "rent")
+        for width in (820, 1024, 1200):
+            w.resize(width, 620)
+            self.app.processEvents()
+            self.assertEqual(w.view.horizontalScrollBar().maximum(), 0)
+            for name in ("Entrées et Sorties", "Profils et groupes", "Loyers"):
+                button = find(w, name)
+                self.assertGreaterEqual(button.width(), button.sizeHint().width())
+
+    def test_export_rents_button_works_for_a_single_profile(self):
+        w = self.window
+        w.toggle_demo()
+        w.select(w.book.scopes()[0], "rent")
+        self.app.processEvents()
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder) / "locations"
+            with patch("patrimoine.rent_ui.QFileDialog.getSaveFileName", return_value=(str(dest), "")), \
+                    patch("patrimoine.rent_ui.inform") as info:
+                click(find(w, "Exporter les loyers"))
+                self.assertEqual(info.call_args.args[1], "Loyers exportés")
+                self.assertTrue(dest.with_suffix(".ods").exists())
+                click(find(w, "Exporter les loyers"))
+                self.assertEqual(info.call_args.args[1], "Nom déjà utilisé")
+
+    def test_rental_form_disables_overlap_and_preserves_selection(self):
+        w = self.window
+        w.toggle_demo()
+        w.select(w.book.scopes()[0], "rent")
+        page = w.rent_view
+        form = LeaseForm(w, page.blocks, page.records)
+        form.show()
+        form.start.setDate(QDate(2026, 9, 15))
+        self.app.processEvents()
+        first = list(form.checks.values())[0][0]
+        self.assertFalse(first.isEnabled())
+        form.start.setDate(QDate(2026, 9, 1))
+        form.limited.setChecked(True)
+        form.end.setDate(QDate(2026, 9, 10))
+        self.assertTrue(first.isEnabled())
+        first.click()
+        click(find(form, "Page suivante"))
+        click(find(form, "Page précédente"))
+        self.assertTrue(list(form.checks.values())[0][0].isChecked())
+        form.reject()
+
 
     def test_reopen_on_home(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -9,6 +9,7 @@ from decimal import Decimal, DecimalException
 from pathlib import Path
 
 from .ledger import (
+    RENT_TABLES,
     SCHEMA_VERSION,
     TABLES,
     UNITS,
@@ -20,6 +21,7 @@ from .ledger import (
     summarize,
     valid_day,
 )
+from .rentals import validate_rentals
 
 INVALID = "Ce fichier n’est pas une sauvegarde complète de Patrimoine."
 
@@ -27,7 +29,7 @@ INVALID = "Ce fichier n’est pas une sauvegarde complète de Patrimoine."
 def counts(book):
     return tuple(
         book.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
-        for table in ("person", "household", "asset", "outflow", "currency")
+        for table in ("person", "household", "asset", "outflow", "currency", "lease", "rent_payment")
     )
 
 
@@ -38,6 +40,9 @@ def _columns(db, table):
 def _layout(source, dest, version):
     """N’accepter que les tables et colonnes des versions effectivement distribuées."""
     layout = {name: _columns(dest, name) for name in TABLES}
+    if version < 5:
+        for name in RENT_TABLES:
+            del layout[name]
     if version < 4:
         layout["outflow"].remove("sequence")
         layout["asset"].remove("sequence")
@@ -124,7 +129,7 @@ def _validate(book):
     limits = dict(db.execute("SELECT person,last_number FROM counter"))
     _require(all(type(n) is int and n >= 0 for n in limits.values()))
     for r in db.execute("SELECT name,seq FROM sqlite_sequence"):
-        _require(r["name"] in ("asset", "outflow", "person", "household"))
+        _require(r["name"] in ("asset", "outflow", "person", "household", "lease"))
         _require(type(r["seq"]) is int and r["seq"] >= 0)
     used = set()
     for debit, query in (
@@ -170,6 +175,7 @@ def _validate(book):
             summarize(book.assets(scope), codes)
         else:
             _require(len(scope.members) >= 2)
+    validate_rentals(book)
     book.remembered()
 
 
@@ -198,9 +204,9 @@ def read_backup(path, current=None):
             if version < 1:
                 raise ValueError(INVALID)
             _copy_rows(src, staged.db, version)
-            if version < SCHEMA_VERSION:
+            if version < 4:
                 staged.complete_history(version)
-            else:
+            if version == SCHEMA_VERSION:
                 check_copy(src, staged.db)
             _validate(staged)
         return staged

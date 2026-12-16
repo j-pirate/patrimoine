@@ -8,6 +8,7 @@ from PyQt5.QtTest import QTest
 from patrimoine.__main__ import application
 from patrimoine.example import example
 from patrimoine.forms import AssetForm, OutflowForm
+from patrimoine.rent_ui import LeaseForm, RentSheet
 from patrimoine.widgets import Selector
 from patrimoine.window import MainWindow
 
@@ -38,6 +39,34 @@ def main():
     menu.close()
 
     window.resize(1200, 900)
+    window.select(alice, "rent")
+    window.rent_view.show_tab("units")
+    capture(window, "biens")
+    page = window.rent_view
+    lease = next(r for r in page.records if r.tenant == "Camille Durand")
+    form = RentSheet(window, lease, 2026)
+    form.show()
+    app.processEvents()
+    form.scroller.setFixedHeight(form.scroller.height() + form.scroller.verticalScrollBar().maximum())
+    form.adjustSize()
+    capture(form, "loyers")
+    form.reject()
+    form = LeaseForm(window, page.blocks, page.records)
+    form.start.setDate(QDate(2026, 12, 16))
+    form.tenant.setText("Jules Garnier")
+    form.net.setText("120")
+    form.tax.setText("24")
+    for check, _, _ in list(form.checks.values())[1:3]:
+        check.click()
+    form.show()
+    app.processEvents()
+    form.submit.setFocus()
+    form.tenant.deselect()
+    form.scroller.setFixedHeight(form.scroller.height() + form.scroller.verticalScrollBar().maximum())
+    form.adjustSize()
+    capture(form, "location")
+    form.reject()
+
     window.select(alice, "wallet")
     capture(window, "mouvements")
     entries = {item["name"]: item for item in book.assets(alice)}

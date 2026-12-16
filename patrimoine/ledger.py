@@ -22,9 +22,10 @@ TITLES = {
 UNITS = ("g", "kg", "unité")
 ZERO = Decimal(0)
 CENT = Decimal("0.01")
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
+RENT_TABLES = ("lease", "lease_unit", "rent_payment")
 TABLES = ("person", "household", "member", "currency", "asset", "outflow", "preference", "counter",
-          "sqlite_sequence")
+          *RENT_TABLES, "sqlite_sequence")
 
 
 def check_integrity(db):
@@ -214,6 +215,22 @@ CREATE INDEX IF NOT EXISTS outflow_source ON outflow(asset_id, day);
 CREATE TABLE IF NOT EXISTS counter(
     person INTEGER PRIMARY KEY REFERENCES person ON DELETE CASCADE,
     last_number INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS lease(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person INTEGER NOT NULL REFERENCES person ON DELETE RESTRICT,
+    tenant TEXT NOT NULL, start TEXT NOT NULL, release TEXT,
+    net TEXT NOT NULL, tax TEXT NOT NULL, code TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS lease_owner ON lease(person, start);
+-- Conserver le bien tel qu'il a été loué, même après sa sortie du patrimoine.
+CREATE TABLE IF NOT EXISTS lease_unit(
+    lease_id INTEGER NOT NULL REFERENCES lease ON DELETE CASCADE,
+    asset_id INTEGER NOT NULL, kind TEXT NOT NULL, serial INTEGER NOT NULL,
+    name TEXT NOT NULL, country TEXT NOT NULL,
+    PRIMARY KEY(lease_id, asset_id, kind, serial));
+CREATE TABLE IF NOT EXISTS rent_payment(
+    lease_id INTEGER NOT NULL REFERENCES lease ON DELETE CASCADE,
+    month TEXT NOT NULL, paid_on TEXT,
+    PRIMARY KEY(lease_id, month));
 """
 
 
@@ -235,8 +252,10 @@ class Ledger:
                 version = self.db.execute("PRAGMA user_version").fetchone()[0]
                 if version > SCHEMA_VERSION:
                     raise ValueError("Cette base nécessite une version plus récente de Patrimoine.")
-                if version < SCHEMA_VERSION:
+                if version < 4:
                     self._upgrade(version)
+                if version < SCHEMA_VERSION:
+                    self.db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         except Exception:
             self.db.close()
             raise
@@ -254,7 +273,6 @@ class Ledger:
             self.db.execute("ALTER TABLE outflow ADD COLUMN description TEXT NOT NULL DEFAULT ''")
         self.db.execute("ALTER TABLE outflow ADD COLUMN sequence INTEGER")
         self.complete_history(version)
-        self.db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
     def complete_history(self, version):
         """Compléter les anciennes données avec les mêmes règles à l’ouverture et à l’import."""
@@ -369,8 +387,8 @@ class Ledger:
                     self.db.execute("DELETE FROM person WHERE id=?", (scope.id,))
                 except sqlite3.IntegrityError:
                     raise ValueError(
-                        "Ce profil possède des actifs ou appartient à un groupe. "
-                        "Retirez ces liens avant de le supprimer."
+                        "Un profil lié à des opérations, à un groupe ou à un historique de locations "
+                        "ne peut pas être supprimé."
                     ) from None
 
     def currencies(self):

@@ -1,6 +1,7 @@
 """Jeu d’essai facultatif et éphémère, sans accès à la base personnelle."""
 
 from .ledger import Ledger
+from .rentals import inventory, leases, save_lease, set_paid
 
 
 def example(with_outflows=False):
@@ -38,5 +39,17 @@ def example(with_outflows=False):
         )
         book.save_outflow(alice, garages, "2026-03-22", lots=[("Garage", 1)])
         book.save_outflow(alice, euros, "2026-05-07", amount="500", description="Vacances")
+        blocks = inventory(book.assets(alice), [], "2026-12-16")
+        garage = next(b.unit(1) for b in blocks if b.asset["id"] == garages)
+        flat = [b.unit(2) for b in blocks if b.asset["id"] != garages]
+        save_lease(book, alice, flat, "Noé Leroy", "2025-11-01", "820", release="2026-03-01")
+        save_lease(book, alice, flat, "Camille Durand", "2026-03-01", "850")
+        save_lease(book, alice, [garage], "Atelier Rivage", "2026-09-10", "100", "20")
+        for lease in leases(book, alice):
+            for month in lease.months(2026):
+                if month == "2026-12" and lease.units == (garage,):
+                    continue
+                day = "-12" if lease.units == (garage,) else "-05"
+                lease = set_paid(book, alice, lease, month, True, month + day)
     book.remember(family)
     return book

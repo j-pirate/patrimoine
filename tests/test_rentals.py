@@ -1,0 +1,286 @@
+"""Biens, périodes, règlements et autonomie du suivi des locations."""
+
+import sqlite3
+import unittest
+from contextlib import closing
+from dataclasses import replace
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+from patrimoine.ledger import RENT_TABLES, SCHEMA_VERSION, TABLES, Ledger, summarize
+from patrimoine.rentals import inventory, leases, save_lease, set_paid
+from patrimoine.spreadsheet import rental_workbook, workbook, write_ods
+from patrimoine.transfer import counts, read_backup, restore, revision
+
+
+def journal_data(book):
+    return {
+        t: [tuple(r) for r in book.db.execute(f"SELECT * FROM {t}")]
+        for t in TABLES
+        if t not in (*RENT_TABLES, "sqlite_sequence")
+    }
+
+
+class Rentals(unittest.TestCase):
+    def setUp(self):
+        folder = TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.book = b = Ledger(self.root / "patrimoine.sqlite3")
+        self.addCleanup(b.close)
+        self.a = a = b.save_scope("person", "Alice")
+        self.b = b.save_scope("person", "Bob")
+        self.group = b.save_scope("group", "Famille", [self.a.id, self.b.id])
+        self.key = b.save_asset(
+            a,
+            "property",
+            "2024-01-03",
+            "72000",
+            "USD",
+            name="AB",
+            country="France",
+            lots=[("Garage", 3), ("Studio", 1)],
+        )
+        self.other = b.save_asset(
+            a, "property", "2024-01-04", "30000", "USD", name="AB", country="Italie", lots=[("Garage", 1)]
+        )
+        self.cash = b.save_asset(a, "cash", "2025-01-27", "12.50", "USD", name="Prime")
+        b.save_outflow(a, self.cash, "2025-02-13", amount="2.50")
+        self.garage, self.studio, self.italy = self.units()
+
+    def units(self):
+        stock = inventory(self.book.assets(self.a), leases(self.book, self.a), "2026-02-12")
+        italy, garages, studios = stock
+        return garages.unit(3), studios.unit(1), italy.unit(1)
+
+    def create(self, **changes):
+        args = dict(
+            units=[self.garage],
+            tenant="Noé & Cie",
+            start="2025-12-13",
+            net="101,40",
+            tax="20.28",
+            code="eur",
+        )
+        k = save_lease(self.book, self.a, **(args | changes))
+        return next(r for r in leases(self.book, self.a) if r.id == k)
+
+    def test_multiple_units_one_rent_and_no_ledger_changes(self):
+        b = self.book
+        before = journal_data(b)
+        total = summarize(b.assets(self.group), b.currencies())
+        r = self.create(units=[self.garage, self.studio, self.italy])
+        self.assertEqual(len(r.units), 3)
+        self.assertEqual(r.total, Decimal("121.68"))
+        self.assertEqual(r.code, "EUR")
+        r = set_paid(b, self.a, r, "2026-01", True, "2026-02-05")
+        self.assertEqual(leases(b, self.b), [])
+        self.assertEqual(leases(b, self.group), [r])
+        self.assertEqual(before, journal_data(b))
+        self.assertEqual(total, summarize(b.assets(self.group), b.currencies()))
+        self.assertEqual(list(b.currencies()), ["USD"])
+        with closing(Ledger(b.path)) as after:
+            self.assertEqual(leases(after, self.a), [r])
+            self.assertEqual(journal_data(after), before)
+            after.save_asset(self.a, "cash", "2026-02-06", "20", "USD")
+            self.assertEqual(after.assets(self.a)[0]["number"], 5)
+
+    def test_relet_same_day_and_keep_history(self):
+        old = self.create(release="2026-02-01")
+        old = set_paid(self.book, self.a, old, "2026-01", True, "2026-03-01")
+        self.assertFalse(old.includes("2025-11"))
+        self.assertFalse(old.includes("2026-02"))
+        self.assertEqual(old.state("2026-01-31"), "En cours")
+        self.assertEqual(old.state("2026-02-01"), "Terminée")
+        with self.assertRaises(ValueError):
+            self.create(start="2026-01-31", units=[self.studio, self.garage])
+        current = self.create(start="2026-02-01", tenant="Luc")
+        self.assertEqual(current.state("2026-01-28"), "À venir")
+        self.assertEqual(leases(self.book), [current, old])
+        self.assertEqual(current.payments, {})
+        with self.assertRaises(ValueError):
+            self.create(previous=old, release=None)
+        with self.assertRaises(ValueError):
+            self.create(previous=old, release="2026-01-01")
+        self.assertEqual(leases(self.book)[1], old)
+
+    def test_reject_invalid_booking_and_other_profiles(self):
+        for args in (
+            {"units": []},
+            {"units": [self.garage, self.garage]},
+            {"tenant": " "},
+            {"code": "abcd"},
+            {"start": "2024-01-02"},
+            {"tax": "-2"},
+            {"net": "0.1234567890123"},
+            {"release": "2025-12-13"},
+            {"units": [replace(self.garage, serial=4)]},
+            {"units": [replace(self.garage, asset_id=self.cash)]},
+        ):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                self.create(**args)
+        for profile in (self.b, self.group):
+            with self.assertRaises(ValueError):
+                save_lease(self.book, profile, [self.garage], "Léo", "2025-03-01", "900")
+        self.assertFalse(leases(self.book))
+
+    def test_optional_date_advance_arrears_and_correction(self):
+        r = self.create(release="2027-01-20")
+
+        def mark(month, paid=True, day=None):
+            return set_paid(self.book, self.a, r, month, paid, day)
+
+        r = mark("2026-01")
+        self.assertIn("2026-01", r.payments)
+        self.assertIsNone(r.payments["2026-01"])
+        r = mark("2026-01", day="2025-12-21")
+        r = mark("2027-01", day="2027-02-01")
+        r = mark("2026-01", day="2026-01-05")
+        self.assertEqual(r.payments, {"2026-01": "2026-01-05", "2027-01": "2027-02-01"})
+        for month in ["2025-11", "2027-02", "2026-00", "2026-13", "2026-2"]:
+            with self.assertRaises(ValueError):
+                mark(month)
+        with self.assertRaises(ValueError):
+            mark("2026-02", day="2026-02-29")
+        for profile in (self.b, self.group):
+            with self.assertRaises(ValueError):
+                set_paid(self.book, profile, r, "2026-02", True)
+        r = mark("2026-01", False)
+        self.assertEqual(leases(self.book)[0].payments, {"2027-01": "2027-02-01"})
+
+    def test_withdrawal_or_deletion_does_not_remove_history_or_block_sales(self):
+        r = self.create()
+        self.book.save_outflow(self.a, self.key, "2026-01-12", lots=[("Garage", 1)], amount="10000")
+        blocks = inventory(self.book.assets(self.a), leases(self.book), "2026-02-12")
+        self.assertEqual(list(blocks[1].serials()), [1, 3])
+        self.assertEqual(blocks[1].occupied[3], r)
+        self.book.save_outflow(self.a, self.key, "2026-03-01", lots=[("Garage", 2), ("Studio", 1)])
+        self.assertEqual(leases(self.book), [r])
+        with self.assertRaises(ValueError):
+            self.create(units=[self.studio])
+        closed = self.create(previous=r, release="2026-03-01")
+        other = self.create(units=[self.italy], release="2026-04-01")
+        self.book.delete_asset(self.a, self.other)
+        self.assertEqual(leases(self.book), [other, closed])
+        dest = self.root / "after.sqlite3"
+        self.book.backup(dest)
+        with closing(read_backup(dest)) as staged:
+            self.assertEqual(leases(staged), [other, closed])
+
+    def test_stale_modification_and_double_booking_prevented(self):
+        with closing(Ledger(self.book.path)) as second:
+            r = self.create()
+            with self.assertRaises(ValueError):
+                save_lease(second, self.a, [self.garage], "Jean", "2026-01-02", "150")
+            changed = set_paid(second, self.a, r, "2026-02", True)
+            with self.assertRaises(ValueError):
+                self.create(previous=r, release="2026-01-05")
+            with self.assertRaises(ValueError):
+                set_paid(self.book, self.a, r, "2026-02", False)
+            self.assertEqual(leases(self.book), [changed])
+
+    def test_export_and_restore_months_once_for_a_grouped_rental(self):
+        r = self.create(units=[self.garage, self.studio], release="2026-03-01")
+        r = set_paid(self.book, self.a, r, "2025-12", True)
+        r = set_paid(self.book, self.a, r, "2026-01", True, "2026-01-07")
+        self.create(units=[self.italy], start="2026-04-01")
+        data = workbook(self.book)
+        months = [m for m in data["Loyers"] if m[1] == r.id]
+        self.assertEqual(len(data["Biens loués"]), 3)
+        self.assertEqual(len(data["Locations"]), 2)
+        self.assertEqual(
+            [x[3:7] for x in months],
+            [
+                (2025, "Décembre", "Oui", None),
+                (2026, "Janvier", "Oui", date(2026, 1, 7)),
+                (2026, "Février", "Non", None),
+            ],
+        )
+        self.assertEqual(months[0][-2], r.total)
+        self.assertEqual(counts(self.book)[-2:], (2, 2))
+        dest = self.root / "copie.sqlite3"
+        self.book.backup(dest)
+        with closing(read_backup(dest)) as staged, closing(Ledger(self.root / "live.sqlite3")) as target:
+            undo = restore(target, staged, revision(target))
+            self.assertEqual(leases(target), leases(self.book))
+            self.assertEqual(workbook(target), data)
+            write_ods(target, self.root / "suivi.ods")
+            with ZipFile(self.root / "suivi.ods") as ods:
+                xml = ods.read("content.xml").decode()
+                for s in ("Noé &amp; Cie", "2026-01-07", "Biens loués", "Loyers", "121.68"):
+                    self.assertIn(s, xml)
+            with closing(read_backup(undo)) as original:
+                restore(target, original, revision(target))
+                self.assertEqual(leases(target), [])
+
+    def test_only_selected_rents_exported_without_patrimonial_data(self):
+        self.create(release="2026-03-10")
+        self.create(start="2026-03-10")
+        self.book.save_asset(
+            self.b,
+            "property",
+            "2024-01-03",
+            "69210",
+            "USD",
+            name="Lot de Bob",
+            country="France",
+            lots=[("Local", 1)],
+        )
+        unit = inventory(self.book.assets(self.b), [], "2026-01-01")[0].unit(1)
+        save_lease(self.book, self.b, [unit], "Autre locataire", "2026-01-01", "30")
+        dest = self.root / "loyers.ods"
+        write_ods(self.book, dest, rental_scope=self.a)
+        with ZipFile(dest) as ods:
+            xml = ods.read("content.xml").decode()
+            self.assertEqual(xml.count("<table:table table:name="), 3)
+            for value in ("Noé &amp; Cie", "Terminée", "Biens loués", "Loyers", "Locations"):
+                self.assertIn(value, xml)
+            for value in ("Bob", "Autre locataire", "Prime", "Journal", "72000", "69210"):
+                self.assertNotIn(value, xml)
+        self.assertEqual(len(rental_workbook(self.book, self.group)["Locations"]), 3)
+
+    def test_import_rejects_broken_rental_data(self):
+        r = self.create(release="2026-03-10")
+        self.create(start="2026-03-10")
+        set_paid(self.book, self.a, r, "2026-01", True, "2026-01-07")
+        for i, sql in enumerate(
+            (
+                "UPDATE lease SET tax='NaN'",
+                "UPDATE lease SET tenant=''",
+                "UPDATE lease SET release=NULL",
+                "DELETE FROM lease_unit",
+                "UPDATE lease_unit SET serial=-1",
+                "UPDATE rent_payment SET month='2025-01'",
+                "UPDATE rent_payment SET paid_on='2026-02-29'",
+                "UPDATE lease SET person=2",
+            )
+        ):
+            copy = self.root / f"faux{i}.sqlite3"
+            self.book.backup(copy)
+            with closing(sqlite3.connect(copy)) as db, db:
+                db.execute(sql)
+            with self.subTest(sql=sql), self.assertRaises(ValueError):
+                read_backup(copy)
+
+    def test_v4_upgrade_and_restore_preserve_same_day_order(self):
+        self.book.save_asset(self.a, "cash", "2025-02-13", "13", "USD")
+        original = journal_data(self.book)
+        expected = self.book.assets(self.a)
+        path = self.root / "0.1.4.sqlite3"
+        self.book.backup(path)
+        with closing(sqlite3.connect(path)) as db, db:
+            for name in reversed(RENT_TABLES):
+                db.execute("DROP TABLE " + name)
+            db.execute("PRAGMA user_version=4")
+        with closing(read_backup(path)) as staged:
+            self.assertEqual(journal_data(staged), original)
+            self.assertEqual(staged.assets(self.a), expected)
+            self.assertFalse(leases(staged))
+        with closing(Ledger(path)) as upgraded:
+            self.assertEqual(journal_data(upgraded), original)
+            self.assertEqual(upgraded.assets(self.a), expected)
+            self.assertEqual(upgraded.db.execute("PRAGMA user_version").fetchone()[0], SCHEMA_VERSION)
+            self.assertFalse(leases(upgraded))
