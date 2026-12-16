@@ -5,7 +5,7 @@ import os
 import re
 import sqlite3
 from collections import defaultdict
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, localcontext
@@ -22,8 +22,9 @@ TITLES = {
 UNITS = ("g", "kg", "unité")
 ZERO = Decimal(0)
 CENT = Decimal("0.01")
-SCHEMA_VERSION = 5
-RENT_TABLES = ("lease", "lease_unit", "rent_payment")
+MAX_WHOLE = 15
+SCHEMA_VERSION = 6
+RENT_TABLES = ("lease", "lease_unit", "rent_payment", "lease_choice")
 TABLES = ("person", "household", "member", "currency", "asset", "outflow", "preference", "counter",
           *RENT_TABLES, "sqlite_sequence")
 
@@ -64,8 +65,8 @@ def number(raw, label="Le montant", *, zero=False, places=12):
         raise ValueError(f"{label} doit être un nombre positif, par exemple 12,50.")
     s = re.sub(r"\s", "", s)
     whole, _, decimals = s.partition(".")
-    if len(whole) > 15 or len(decimals) > places:
-        raise ValueError(f"{label} accepte 15 chiffres avant la virgule et {places} après.")
+    if len(whole) > MAX_WHOLE or len(decimals) > places:
+        raise ValueError(f"{label} accepte {MAX_WHOLE} chiffres avant la virgule et {places} après.")
     n = Decimal(s)
     if not zero and not n:
         raise ValueError(f"{label} doit être supérieur à zéro.")
@@ -231,11 +232,17 @@ CREATE TABLE IF NOT EXISTS rent_payment(
     lease_id INTEGER NOT NULL REFERENCES lease ON DELETE CASCADE,
     month TEXT NOT NULL, paid_on TEXT,
     PRIMARY KEY(lease_id, month));
+-- Seul le choix des numéros encore détenus dépend de la présence du lot.
+CREATE TABLE IF NOT EXISTS lease_choice(
+    asset_id INTEGER NOT NULL REFERENCES asset ON DELETE CASCADE,
+    kind TEXT NOT NULL, serials TEXT NOT NULL,
+    PRIMARY KEY(asset_id, kind));
 """
 
 
 class Ledger:
     def __init__(self, path=":memory:"):
+        self.view_version = None
         self.path = str(path)
         if self.path != ":memory:":
             path = Path(path)
@@ -304,6 +311,21 @@ class Ledger:
     def close(self):
         self.db.close()
 
+    def data_version(self):
+        """SQLite incrémente cette valeur uniquement pour les autres connexions."""
+        return self.db.execute("PRAGMA data_version").fetchone()[0]
+
+    def check_view(self):
+        if self.view_version is not None and self.view_version != self.data_version():
+            raise ValueError("La base a changé depuis l’affichage. Fermez la fiche et rouvrez la page.")
+
+    @contextmanager
+    def writing(self):
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            self.check_view()
+            yield
+
     def backup(self, path):
         """Créer une copie privée et la rouvrir pour contrôler son contenu avant d’annoncer le succès."""
         if self.db.in_transaction:
@@ -314,6 +336,7 @@ class Ledger:
             with self.db:
                 self.db.execute("BEGIN")
                 self.db.execute("SELECT count(*) FROM person").fetchone()  # Figer la vue des données.
+                self.check_view()
                 with closing(sqlite3.connect(target)) as copy:
                     self.db.backup(copy)
                 with closing(sqlite3.connect(target.resolve().as_uri() + "?mode=ro", uri=True)) as copy:
@@ -338,7 +361,7 @@ class Ledger:
 
     def remember(self, scope):
         if scope is not None:
-            with self.db:
+            with self.writing():
                 self.db.execute(
                     "INSERT OR REPLACE INTO preference VALUES ('scope',?)", (f"{scope.kind}/{scope.id}",)
                 )
@@ -360,7 +383,7 @@ class Ledger:
             ids = {r[0] for r in self.db.execute("SELECT id FROM person")}
             if not set(members) <= ids:
                 raise ValueError("Un des profils n’existe plus.")
-        with self.db:
+        with self.writing():
             if self.db.execute(
                 f"SELECT 1 FROM {table} WHERE folded=? AND id<>?", (name.casefold(), key or -1)
             ).fetchone():
@@ -379,7 +402,7 @@ class Ledger:
         return Scope(kind, key, name, tuple(members) if kind == "group" else (key,))
 
     def delete_scope(self, scope):
-        with self.db:
+        with self.writing():
             if scope.kind == "group":
                 self.db.execute("DELETE FROM household WHERE id=?", (scope.id,))
             else:
@@ -406,7 +429,7 @@ class Ledger:
         name = clean(name, "Le nom", 48)
         symbol = clean(symbol.strip() or code, "Le symbole", 6)
         price = str(number(rate, "Le taux")) if str(rate).strip() else None
-        with self.db:
+        with self.writing():
             if edit:
                 if not self.db.execute(
                     "UPDATE currency SET name=?,symbol=?,rate=? WHERE code=?", (name, symbol, price, code)
@@ -422,7 +445,7 @@ class Ledger:
     def delete_currency(self, code):
         if code == "USD":
             raise ValueError("Impossible de supprimer la devise de référence.")
-        with self.db:
+        with self.writing():
             try:
                 self.db.execute("DELETE FROM currency WHERE code=?", (code,))
             except sqlite3.IntegrityError:
@@ -540,8 +563,7 @@ class Ledger:
                     raise ValueError("Le nombre de biens par type est limité à 999 999.")
             parts = json.dumps(list(items.values()), ensure_ascii=False)
         args = (kind, name, day, str(value), code, qty, measure, place, parts, owner)
-        with self.db:
-            self.db.execute("BEGIN IMMEDIATE")
+        with self.writing():
             if key is None:
                 serial = self._next_sequence(owner)
                 new_id = self.db.execute(
@@ -574,16 +596,14 @@ class Ledger:
             return key
 
     def delete_asset(self, scope, key):
-        with self.db:
-            self.db.execute("BEGIN IMMEDIATE")
+        with self.writing():
             if self._entry(scope, key)["outflows"]:
                 raise ValueError("Supprimez d’abord les sorties liées à cette entrée.")
             self.db.execute("DELETE FROM asset WHERE person=? AND id=?", (scope.id, key))
 
     def save_outflow(self, scope, entry_id, day, *, amount="", quantity="", lots=(), key=None, description=""):
         """Revalider le solde sous verrou, même si deux fenêtres ont été ouvertes."""
-        with self.db:
-            self.db.execute("BEGIN IMMEDIATE")
+        with self.writing():
             item = self._entry(scope, entry_id)
             if item["kind"] == "cash":
                 values = (valid_day(day), str(number(amount)), optional_name(description), entry_id)
@@ -621,8 +641,7 @@ class Ledger:
             return key
 
     def delete_outflow(self, scope, entry_id, key):
-        with self.db:
-            self.db.execute("BEGIN IMMEDIATE")
+        with self.writing():
             item = self._entry(scope, entry_id)
             if not self.db.execute(
                 "DELETE FROM outflow WHERE asset_id=? AND id=?", (entry_id, key)

@@ -7,7 +7,7 @@ from datetime import date, datetime
 from pathlib import Path
 from zipfile import BadZipFile
 
-from PyQt5.QtCore import Qt, QTimer
+from PyQt5.QtCore import QSignalBlocker, Qt, QTimer
 from PyQt5.QtGui import QIcon, QKeySequence
 from PyQt5.QtWidgets import (
     QCheckBox,
@@ -20,9 +20,19 @@ from PyQt5.QtWidgets import (
 )
 
 from . import __version__
-from .art import MUTED, TEAL, glyph, icon
+from .art import INK, MUTED, TEAL, glyph, icon
 from .example import example
-from .forms import AssetForm, CurrencyForm, Dialog, OutflowForm, ScopeForm, confirm, entry, inform
+from .forms import (
+    AssetForm,
+    CountInput,
+    CurrencyForm,
+    Dialog,
+    OutflowForm,
+    ScopeForm,
+    confirm,
+    entry,
+    inform,
+)
 from .ledger import TITLES, money, plain, summarize
 from .movements import available, movements
 from .rent_ui import RentPage
@@ -49,6 +59,7 @@ from .widgets import (
     tile,
 )
 
+PAGE_SIZE = 24
 PAGES = {
     "home": "Accueil",
     "wallet": "Entrées et Sorties",
@@ -86,8 +97,14 @@ def readable(item):
 
 def pair(title, detail, size=15):
     box = layout(gap=4)
-    box.addWidget(label(title, size, bold=True, wrap=True))
-    box.addWidget(label(detail, 13, MUTED, wrap=True))
+    for text, px, color, bold in ((title, size, INK, True), (detail, 13, MUTED, False)):
+        # Des points de coupure invisibles empêchent une référence longue de décaler les actions.
+        display = re.sub(r"(\S{12})(?=\S)", r"\1" + "\u200b", text)
+        field = label(display, px, color, bold, wrap=True)
+        if display != text:
+            field.setAccessibleName(text)
+            field.setToolTip(text)
+        box.addWidget(field)
     return box
 
 
@@ -108,6 +125,7 @@ class MainWindow(QMainWindow):
         self.ascending = True
         self.direction = None
         self.term = ""
+        self.journal_page = 0
         self.rent_mode = None
         self.setMinimumSize(820, 540)
         size = self.screen().availableGeometry()
@@ -129,6 +147,7 @@ class MainWindow(QMainWindow):
 
     def navigate(self, page, category=None):
         self.page = page
+        self.journal_page = 0
         self.rent_mode = None
         self.category = category
         self.direction = None
@@ -136,8 +155,13 @@ class MainWindow(QMainWindow):
         self.redraw()
 
     def select(self, scope, page=None):
+        try:
+            self.book.remember(scope)
+        except (ValueError, sqlite3.Error) as exc:
+            self.redraw()
+            self.statusBar().showMessage(str(exc), 8000)
+            return
         self.scope = scope
-        self.book.remember(scope)
         self.navigate(page or self.page)
 
     def toggle_mask(self):
@@ -214,6 +238,14 @@ class MainWindow(QMainWindow):
                 self.redraw(keep_scroll=True)
 
     def redraw(self, keep_scroll=False):
+        version = self.book.data_version()
+        if self.book.view_version not in (None, version):
+            # Ne jamais reprendre un ancien identifiant après le remplacement de la base.
+            self.scope = self.book.remembered()
+            self.category = self.direction = self.rent_mode = None
+            self.term = ""
+            self.statusBar().showMessage("Données actualisées. Vérifiez le profil sélectionné.", 8000)
+        self.book.view_version = version
         self.tight = self.compact_layout()
         position = self.view.verticalScrollBar().value() if keep_scroll else 0
         self.setWindowTitle("Patrimoine" + (" · Exemple temporaire" if self.demo else ""))
@@ -426,30 +458,88 @@ class MainWindow(QMainWindow):
         controls.addWidget(self.sort_selector)
         self.content.addLayout(controls)
         self.content.addSpacing(15)
-        self.rows = []
         self.journal = movements(self.items, self.ascending)
-        blocks = layout(gap=9)
-        self.content.addLayout(blocks)
-        for item in self.journal:
-            block, record = self.movement_row(item)
-            self.rows.append((block, item["kind"], record.casefold()))
-            blocks.addWidget(block)
+        self.indexed = [self.search_record(x) for x in self.journal]
+        self.pager = QWidget()
+        nav = row(self.pager, 8)
+        self.range_text = label("", 13, MUTED)
+        nav.addWidget(self.range_text)
+        nav.addStretch()
+        self.prev_page = button("", lambda: self.page_number.stepDown(), "left", "quiet", "Page précédente", 32)
+        self.next_page = button("", lambda: self.page_number.stepUp(), "right", "quiet", "Page suivante", 32)
+        self.page_number = CountInput()
+        self.page_number.setAccessibleName("Page du journal")
+        self.page_number.setKeyboardTracking(False)
+        self.page_number.setMinimumWidth(94)
+        self.page_number.valueChanged.connect(self.change_page)
+        self.page_count = label("", 13, MUTED)
+        nav.addWidget(self.prev_page)
+        nav.addWidget(label("Page", 13, MUTED))
+        nav.addWidget(self.page_number)
+        nav.addWidget(self.page_count)
+        nav.addWidget(self.next_page)
+        self.content.addWidget(self.pager)
+        self.rows = []
+        self.blocks = layout(gap=9)
+        self.content.addLayout(self.blocks)
         self.no_match = label("Aucun mouvement ne correspond à cette recherche.", 15, MUTED)
         self.no_match.setAlignment(Qt.AlignCenter)
         self.content.addWidget(self.no_match)
-        self.filter_items(self.term)
+        self.filter_items(self.term, reset=False)
 
     def change_order(self, index):
         self.ascending = index == 0
+        self.journal_page = 0
         self.redraw()
 
+    def change_page(self, number):
+        self.journal_page = number - 1
+        self.render_page()
+        self.view.verticalScrollBar().setValue(0)
+
+    def render_page(self):
+        """Seules les opérations de cette page nécessitent des composants Qt."""
+        count = len(self.matches)
+        pages = max(1, (count + PAGE_SIZE - 1) // PAGE_SIZE)
+        self.journal_page = min(self.journal_page, pages - 1)
+        start = self.journal_page * PAGE_SIZE
+        visible = self.matches[start:start + PAGE_SIZE]
+        self.no_match.setVisible(not count)
+        self.pager.setVisible(pages > 1)
+        with QSignalBlocker(self.page_number):
+            self.page_number.setRange(1, pages)
+            self.page_number.setValue(self.journal_page + 1)
+        self.prev_page.setEnabled(start > 0)
+        self.next_page.setEnabled(self.journal_page + 1 < pages)
+        self.page_count.setText(f"sur {pages}")
+        self.range_text.setText(f"Opérations {start + 1} à {start + len(visible)} sur {count}")
+        if visible == [i for _, _, i in self.rows]:
+            return
+        for block, _, _ in self.rows:
+            self.blocks.removeWidget(block)
+            block.hide()
+            block.deleteLater()
+        self.rows.clear()
+        for i in visible:
+            item = self.journal[i]
+            block = self.movement_row(item)
+            self.rows.append((block, item["kind"], i))
+            self.blocks.addWidget(block)
+            block.show()
+
     def reveal_movement(self, key, *, debit):
-        """Faire défiler jusqu’à la nouvelle opération, même en tri croissant."""
+        """Rejoindre la bonne page même après une saisie antidatée ou un changement de date."""
         if self.page != "wallet" or not self.items:
             return
-        for item, (block, _, _) in zip(self.journal, self.rows, strict=True):
+        for position, i in enumerate(self.matches):
+            item = self.journal[i]
             if (item["outflow_id"] is not None) == debit and item["id"] == key:
-                self.view.ensureWidgetVisible(block, 0, 12)
+                page, offset = divmod(position, PAGE_SIZE)
+                if page != self.journal_page:
+                    self.change_page(page + 1)
+                    QTimer.singleShot(0, lambda: self.reveal_movement(key, debit=debit))
+                else:
+                    self.view.ensureWidgetVisible(self.rows[offset][0], 0, 12)
                 return
 
     def movement_row(self, item):
@@ -493,8 +583,7 @@ class MainWindow(QMainWindow):
         direction = layout(gap=4)
         section = pill("Sortie", DANGER, "#fdeeec") if debit else pill("Entrée")
         direction.addWidget(section, 0, Qt.AlignLeft)
-        ref = f"N° {item['number']}"
-        direction.addWidget(label(ref, 13, MUTED, True, wrap=True))
+        direction.addWidget(label(f"N° {item['number']}", 13, MUTED, True, wrap=True))
         bar.addLayout(direction, 2)
         bar.addLayout(pair(readable(item), item["code"], 14), 2)
         amount = MASK if self.hidden else ("−" if debit else "+") + money(item["amount"], currency)
@@ -530,12 +619,21 @@ class MainWindow(QMainWindow):
                 withdraw.setToolTip(hint if available(source) else "Solde épuisé")
                 bar.addWidget(withdraw)
                 action_icons(bar, lambda: self.edit_item(source), lambda: self.delete_item(source))
-        linked_names = " ".join(self.origins[asset_id]["name"] for asset_id, _, _ in parts)
-        record = " ".join((name, detail, item["code"], item["owner"], TITLES[kind], readable(item),
-                           ref, ref.replace("N° ", "N°"), linked_names, item["currency_name"]))
-        return background, record
+        return background
 
-    def filter_items(self, term):
+    def search_record(self, item):
+        name, detail = asset_info(item, self.hidden)
+        parts = item.get("allocations", ())
+        numbers = ()
+        if item["outflow_id"] is not None:
+            numbers = tuple(n for _, n, _ in parts) or (self.origins[item["entry_id"]]["number"],)
+        linked = " ".join(self.origins[key]["name"] for key, _, _ in parts)
+        ref = f"N° {item['number']}"
+        text = " ".join((name, detail, item["code"], item["owner"], TITLES[item["kind"]], readable(item),
+                         ref, ref.replace("N° ", "N°"), linked, item["currency_name"]))
+        return text.casefold(), numbers
+
+    def filter_items(self, term, *, reset=True):
         self.term = term
         self.category = self.filter_selector.currentData()
         self.direction = self.direction_selector.currentData()
@@ -545,24 +643,24 @@ class MainWindow(QMainWindow):
             prefix, digits = ref.groups()
             serial = digits.lstrip("0") or "0"
             expected = {"entrée": "in", "sortie": "out"}.get(prefix)
-        found = False
-        for block, kind, record in self.rows:
+        self.matches = []
+        for i, item in enumerate(self.journal):
+            direction = "out" if item["outflow_id"] is not None else "in"
+            if (self.category and self.category != item["kind"]) or (self.direction and self.direction != direction):
+                continue
+            record, origins = self.indexed[i]
             if not ref:
                 matches = query in record
             elif prefix in ("origine", "origines"):
-                matches = any(str(n) == serial for n in block.property("origins") or [])
+                matches = any(str(n) == serial for n in origins)
             else:
-                matches = str(block.property("number")) == serial and (
-                    expected is None or block.property("direction") == expected
-                )
-            show = (
-                (not self.category or kind == self.category)
-                and (not self.direction or self.direction == block.property("direction"))
-                and matches
-            )
-            block.setVisible(show)
-            found |= show
-        self.no_match.setVisible(not found)
+                matches = str(item["number"]) == serial and (not expected or direction == expected)
+            if matches:
+                self.matches.append(i)
+        if reset:
+            self.journal_page = 0
+            self.view.verticalScrollBar().setValue(0)
+        self.render_page()
 
     def show_item(self, item):
         source = self.origins[item.get("entry_id", item["id"])]
@@ -603,7 +701,15 @@ class MainWindow(QMainWindow):
         dlg.cancel.hide()
         dlg.exec_()
 
+    def current_view(self):
+        if self.book.view_version == self.book.data_version():
+            return True
+        self.redraw()
+        return False
+
     def outflow(self, source=None, current=None):
+        if not self.current_view():
+            return
         if self.group or not self.scope:
             return
         entries = [source] if source else [item for item in self.items if available(item)]
@@ -654,6 +760,8 @@ class MainWindow(QMainWindow):
             self.edit_item()
 
     def edit_item(self, item=None):
+        if not self.current_view():
+            return
         form = AssetForm(self, self.book, self.scope, item, self.category or "cash")
         saved = form.exec_()
         if saved:

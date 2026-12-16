@@ -2,23 +2,25 @@
 
 Application de bureau en français pour suivre un patrimoine individuel ou familial sur **Pop!_OS 22.04 LTS x86_64**. Elle fonctionne hors ligne et enregistre les données sur cet ordinateur.
 
-## Installation de la 0.1.5 du 16 décembre 2026
+## Installation de la version 1.0 du 16 décembre 2026
 
-[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.5/patrimoine_0.1.5_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v0.1.5) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v0.1.5/SHA256SUMS)
+[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.0/patrimoine_1.0_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v1.0) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.0/SHA256SUMS)
 
-Avant la mise à jour, sauvegardez vos données avec **? → Exporter les données** dans la 0.1.4 ou **? → Sauvegarder la base** dans les versions plus anciennes. Conservez le fichier `.sqlite3` et fermez toutes les fenêtres de Patrimoine. Au premier lancement, la 0.1.5 ajoute les tables des loyers à la base existante. Gardez votre sauvegarde pour tout retour à la 0.1.4.
+**Avant la mise à jour**, ouvrez **? → Exporter les données** en 0.1.4 ou 0.1.5, ou **? → Sauvegarder la base** sur les versions précédentes. Conservez le fichier `.sqlite3` et fermez toutes les fenêtres de Patrimoine. Au premier lancement, la 1.0 adapte la base existante pour mémoriser les numéros des biens conservés. Inutile de réimporter la sauvegarde. Gardez-la pour pouvoir revenir à l’ancienne version.
 
 Si vous venez d’une version antérieure à la 0.1.3, la première ouverture recalcule les numéros dans l’ordre des dates. Pour les anciennes opérations d’un même jour, les entrées précèdent les sorties car ces versions ne mémorisaient pas l’ordre commun de saisie.
 
 Ouvrez le fichier avec l’installateur de Pop!_OS ou exécutez cette commande depuis le dossier du téléchargement.
 
 ```sh
-sudo apt install ./patrimoine_0.1.5_all.deb
+sudo apt install ./patrimoine_1.0_all.deb
 ```
 
 Le suffixe `all` désigne un paquet indépendant de l’architecture. APT installe les bibliothèques adaptées à votre machine. Si vous avez aussi téléchargé `SHA256SUMS`, vérifiez le paquet avec `sha256sum -c SHA256SUMS` avant l’installation.
 
 Ouvrez **Patrimoine** depuis le menu des applications ou lancez `patrimoine` sans sudo. Si APT ne trouve pas les dépendances, vérifiez que le dépôt Ubuntu *universe* est actif, puis lancez `sudo apt update` et réessayez.
+
+Chaque base s’ouvre dans une seule fenêtre. Un deuxième lancement réactive la fenêtre existante. Si une autre application modifie la base, Patrimoine bloque les opérations périmées. Rouvrez la page et vérifiez le profil avant de recommencer.
 
 ## Premiers pas
 
@@ -37,7 +39,7 @@ Chaque profil a **une suite chronologique unique** pour les entrées et les sort
 
 Si A du 03/02/2026 est seule, elle porte le n° 1. En ajoutant B du 02/02/2026, B prend le n° 1 et A passe au n° 2. Une suppression ou une correction de date recalcule aussi les numéros. Les liens entre les opérations utilisent des identifiants internes stables.
 
-Le journal s’ouvre en **Date croissante**. Le tri inverse et les filtres conservent les numéros. La recherche `n° 2` retrouve l’opération n° 2 et `origine n° 2` les sorties qui utilisent cette entrée.
+Le journal s’ouvre en **Date croissante**. Au-delà de 24 opérations, utilisez les flèches ou saisissez un numéro de page. Le tri, les filtres et la recherche s’appliquent à tout le journal et conservent les numéros. La recherche `n° 2` retrouve l’opération n° 2 et `origine n° 2` les sorties qui utilisent cette entrée.
 
 Dans l’exemple d’Alice, **Or** du 18 juin 2024 porte le n° 2. **Épargne** du 2 novembre 2025 porte le n° 4. La sortie **Vacances** n° 6 prélève 500 € sur le n° 4 et laisse 14 500 €.
 
@@ -69,7 +71,7 @@ L’aperçu indique les 100 $ pris sur le n° 1 et le dollar pris sur le n° 3. 
 
 **Dates.** Une sortie peut avoir lieu le jour de l’entrée ou après. Toutes les opérations enregistrées comptent immédiatement dans le solde, quelle que soit leur date.
 
-**Limites.** Le disponible tient compte des sorties futures déjà saisies. Une entrée à venir ne peut pas financer une dépense antérieure. Pour les biens, les limites s’appliquent séparément par lot et par type, même si deux lots ont le même nom. **Tout retirer** utilise le solde disponible. Une entrée soldée reste consultable.
+**Limites.** Le disponible tient compte des sorties futures déjà saisies. Une entrée à venir ne peut pas financer une dépense antérieure. Pour les biens, les limites s’appliquent séparément par lot et par type, même si deux lots ont le même nom. **Tout retirer** utilise le solde disponible. S’il dépasse 15 chiffres entiers, fractionnez le retrait. Une entrée soldée reste consultable.
 
 ![Sortie d’un garage parmi les deux encore disponibles](docs/sortie.png)
 
@@ -104,9 +106,15 @@ Dans **Locations**, **Fiche** affiche les douze mois de l’année choisie. Util
 
 **Fiche → Terminer** permet d’indiquer le **premier jour libre**. Pour un départ le 31 mars au soir, choisissez le 1er avril. Les biens peuvent être reloués dès ce jour. La fiche reste dans **Historique**, où vous pouvez encore enregistrer un règlement tardif. Vous pouvez aussi fixer cette date dès la création.
 
-**Modifier** corrige la fiche entière. Pour changer de locataire ou de biens, terminez la location et créez-en une autre. Une correction des dates qui exclurait un mois déjà payé est refusée.
+**Modifier** corrige la fiche entière, y compris le montant associé aux mois payés. Pour appliquer un nouveau tarif à partir d’une date précise ou changer de locataire ou de biens, terminez la location et créez-en une autre. Une correction des dates qui exclurait un mois déjà payé est refusée.
 
-Une sortie immobilière ne clôture aucune location. Vérifiez la date de libération des biens vendus. Le journal ne précise pas quel garage a été vendu dans un lot. **Biens** conserve donc en priorité les numéros loués. Les fiches gardent les noms et les types de biens d’origine.
+### Après une sortie immobilière
+
+Une sortie ne clôture aucun bail. **Biens** reprend le solde du journal, sorties futures comprises. Vérifiez le premier jour libre des biens sortis. Les fiches gardent leurs noms, leurs types et l’identifiant du lot. Le numéro de l’entrée suit le classement chronologique du journal.
+
+Le journal indique combien de biens ont été retirés. Après une sortie partielle, Patrimoine privilégie les numéros des biens loués ou réservés. Le départ d’un locataire ne renumérote plus les biens. Si le choix proposé ne correspond pas à la vente, ouvrez **Loyers → Biens → [Numéros conservés](docs/numeros.png)**. Sélectionnez le lot et indiquez les numéros qui restent. Pour trois garages dont le n° 2 a été vendu, saisissez `1, 3`. Ce choix ne modifie aucune opération.
+
+Si un bien est **À vérifier**, contrôlez les quantités, les types et les dates des baux en cours ou à venir. Une réservation qui chevauche le bail proposé bloque la location du même bien. En cas de changement de type, rétablissez le type d’origine ou vérifiez la fin de la location concernée.
 
 ### Exporter les loyers
 
@@ -155,10 +163,10 @@ Appuyez sur **F1** ou cliquez sur **?**, puis sur **Exporter les données**. Cho
 
 | Fichier | Utilisation |
 | --- | --- |
-| `.sqlite3` | **À conserver pour tout restaurer.** Patrimoine rouvre la copie, contrôle son intégrité et compare les champs des douze tables à la base d’origine. |
+| `.sqlite3` | **À conserver pour tout restaurer.** Patrimoine rouvre la copie, contrôle son intégrité et compare les champs des treize tables à la base d’origine. |
 | `.ods` | Consultation dans LibreOffice Calc. Décochez l’option pour créer uniquement la sauvegarde. |
 
-La sauvegarde inclut **tous les profils**, même vides, les groupes et leurs membres, les devises et taux, les entrées et sorties avec leurs dates, descriptifs, montants exacts, quantités, unités, pays et types de biens. Elle inclut aussi les locations en cours, futures et terminées, les biens associés, les locataires, les loyers HT, la TVA, les mois réglés et les dates de paiement. Elle conserve les liens, les identifiants, les compteurs, l’ordre de saisie et la dernière sélection. Les numéros chronologiques, soldes et répartitions des retraits sont recalculés à partir de ces données.
+La sauvegarde inclut **tous les profils**, même vides, les groupes et leurs membres, les devises et taux, les entrées et sorties avec leurs dates, descriptifs, montants exacts, quantités, unités, pays et types de biens. Elle inclut aussi les locations en cours, futures et terminées, les biens associés, les numéros conservés, les locataires, les loyers HT, la TVA, les mois réglés et les dates de paiement. Elle conserve les liens, les identifiants, les compteurs, l’ordre de saisie et la dernière sélection. Les numéros chronologiques, soldes et répartitions des retraits sont recalculés à partir de ces données.
 
 **Confidentialité.** Les filtres et le bouton œil ne limitent pas l’export. La base et les exports contiennent les montants et les noms des locataires en clair. Gardez une copie du `.sqlite3` sur un support protégé. En mode exemple, l’export contient uniquement les données fictives.
 
@@ -167,7 +175,7 @@ La sauvegarde inclut **tous les profils**, même vides, les groupes et leurs mem
 ### Lire le tableur
 
 - **Journal** contient une ligne par opération, avec son numéro et son montant signé. **Soldes** indique le reste par entrée. **Origines** détaille les prélèvements. Ainsi, une sortie de 101 $ figure une fois dans le journal et peut avoir deux origines de 100 $ et 1 $.
-- **Immobilier** détaille chaque type de bien d’un lot. **Totaux** récapitule les soldes par devise et les conversions par profil et par groupe. Additionner les groupes à leurs membres compterait les mêmes biens deux fois.
+- **Immobilier** détaille les types et numéros de biens conservés. Pour distinguer deux lots de même nom, utilisez la colonne **Identifiant du lot** commune à **Immobilier** et **Biens loués**. **Totaux** récapitule les soldes par devise et les conversions par profil et par groupe. Additionner les groupes à leurs membres compterait les mêmes biens deux fois.
 - **Profils**, **Groupes** et **Devises** recensent les personnes, les appartenances et les taux. Les valeurs dépassant la précision de Calc sont écrites en texte pour conserver tous les chiffres.
 - Les trois onglets du [suivi des loyers](#exporter-les-loyers) couvrent ici tous les profils.
 
@@ -175,7 +183,7 @@ Les modifications du tableur restent dans celui-ci. Si sa création échoue apr�
 
 ### Restaurer une sauvegarde
 
-1. Quittez l’exemple et fermez les autres fenêtres de Patrimoine. Dans **? → Importer une sauvegarde**, sélectionnez le fichier `.sqlite3` créé par Patrimoine, y compris avec une version antérieure depuis la 0.1.0.
+1. Quittez l’exemple et fermez toute ancienne version de Patrimoine. Dans **? → Importer une sauvegarde**, sélectionnez le fichier `.sqlite3` créé par Patrimoine, y compris avec une version antérieure depuis la 0.1.0.
 2. Après vérification du fichier, [comparez les deux récapitulatifs](docs/import.png). **Annuler** conserve l’état actuel.
 3. Si vous cliquez sur **Remplacer les données**, Patrimoine crée une copie de sécurité, remplace toute la base sans fusion, y compris les devises, les taux et les locations, puis revient à l’accueil. Le fichier importé reste intact. En cas d’échec, les données actuelles sont conservées.
 
@@ -214,6 +222,7 @@ Les tests utilisent une base temporaire et le mode Qt hors écran. La constructi
 
 | Emplacement | Rôle |
 | --- | --- |
+| `patrimoine/__main__.py` | Démarrage et activation de la fenêtre existante |
 | `patrimoine/ledger.py` | Schéma SQLite, validations, calculs et sauvegarde |
 | `patrimoine/rentals.py`, `rent_ui.py` | Biens, locations et règlements mensuels |
 | `patrimoine/transfer.py` | Validation, compatibilité et restauration des sauvegardes |

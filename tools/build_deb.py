@@ -36,6 +36,7 @@ def build():
         install(APP / "patrimoine.svg", share / "icons/hicolor/scalable/apps/patrimoine.svg")
         doc = share / "doc/patrimoine"
         install(ROOT / "LICENSE", doc / "copyright")
+        (doc / "LICENSE").symlink_to("copyright")
         install(ROOT / "README.md", doc / "README.md")
         for path in (ROOT / "docs").glob("*.png"):
             install(path, doc / "docs" / path.name)
@@ -46,7 +47,7 @@ def build():
         # Une date stable rend les paquets reproductibles, y compris depuis une archive.
         epoch = int(os.environ.get("SOURCE_DATE_EPOCH", "1704067200"))
         for path in [stage, *stage.rglob("*")]:
-            os.utime(path, (epoch, epoch))
+            os.utime(path, (epoch, epoch), follow_symlinks=False)
         subprocess.run(
             ["dpkg-deb", "--root-owner-group", "-Zxz", "--build", str(stage), str(output)],
             env=dict(os.environ, SOURCE_DATE_EPOCH=str(epoch)),

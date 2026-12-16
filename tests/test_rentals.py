@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from patrimoine.ledger import RENT_TABLES, SCHEMA_VERSION, TABLES, Ledger, summarize
-from patrimoine.rentals import inventory, leases, save_lease, set_paid
+from patrimoine.rentals import choices, choose_serials, inventory, leases, save_lease, set_paid
 from patrimoine.spreadsheet import rental_workbook, workbook, write_ods
 from patrimoine.transfer import counts, read_backup, restore, revision
 
@@ -67,6 +67,113 @@ class Rentals(unittest.TestCase):
         )
         k = save_lease(self.book, self.a, **(args | changes))
         return next(r for r in leases(self.book, self.a) if r.id == k)
+
+    def garages(self, day="2026-03-01", book=None):
+        b = book or self.book
+        blocks = inventory(b.assets(self.a), leases(b, self.a), day, choices(b))
+        return next(x for x in blocks if x.key == (self.key, "garage"))
+
+    def sell(self, count):
+        self.book.save_outflow(self.a, self.key, "2026-01-02", lots=[("Garage", count)], amount="10000")
+
+    def test_partial_sale_does_not_renumber_a_vacated_garage(self):
+        old = self.create(release="2026-03-01")
+        self.sell(1)
+        for day in ("2026-02-28", "2026-03-01"):
+            self.assertEqual(list(self.garages(day).serials()), [1, 3])
+        self.assertNotIn(3, self.garages().occupied)
+        new = self.create(start="2026-03-01", tenant="Jean")
+        self.assertEqual(new.units, old.units)
+        self.assertEqual(leases(self.book), [new, old])
+
+    def test_partial_sale_protects_future_booking_and_checks_extensions(self):
+        self.create(start="2027-01-01")
+        self.sell(2)
+        block = self.garages()
+        self.assertEqual(list(block.serials()), [3])
+        with self.assertRaises(ValueError):
+            self.create(start="2026-12-16", units=[block.unit(1)])
+        with self.assertRaises(ValueError):
+            self.create(start="2026-12-16", units=[block.unit(3)])
+        before = self.create(start="2026-12-16", release="2027-01-01")
+        with self.assertRaises(ValueError):
+            self.create(previous=before, start=before.start, release="2027-01-02")
+        self.assertEqual(len(leases(self.book)), 2)
+
+    def test_renamed_type_cannot_be_let_twice(self):
+        old = self.create(units=[self.italy], release="2026-03-01")
+        self.book.save_asset(
+            self.a, "property", "2024-01-04", "30000", "USD", name="AB", country="Italie",
+            lots=[("Garage privé", 1)], key=self.other,
+        )
+        renamed = replace(self.italy, kind="Garage privé")
+        with self.assertRaisesRegex(ValueError, "type"):
+            self.create(start="2026-02-28", units=[renamed])
+        self.create(start=old.release, units=[renamed])
+        self.assertEqual(leases(self.book)[1], old)
+
+    def test_choose_serials_survives_restore_and_does_not_change_the_journal(self):
+        self.sell(1)
+        block = self.garages()
+        before = journal_data(self.book)
+        for text in ("", "2-1", "3,3", "0, 1", "1, 4", "1", "1-3"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                choose_serials(self.book, self.a, block, text)
+        for who in (self.b, self.group):
+            with self.assertRaises(ValueError):
+                choose_serials(self.book, who, block, "2, 3")
+        choose_serials(self.book, self.a, block, "3, 2")
+        self.assertEqual(journal_data(self.book), before)
+        self.assertEqual(list(self.garages().serials()), [2, 3])
+        self.create()
+        with self.assertRaises(ValueError):
+            choose_serials(self.book, self.a, self.garages(), "1-2")
+        path = self.root / "lot.sqlite3"
+        self.book.backup(path)
+        with closing(read_backup(path)) as copy, closing(Ledger(self.root / "restaure.sqlite3")) as target:
+            restore(target, copy, revision(target))
+            self.assertEqual(journal_data(target), before)
+            self.assertEqual(list(self.garages(book=target).serials()), [2, 3])
+            self.assertEqual(leases(target), leases(self.book))
+            row = next(r for r in workbook(target)["Immobilier"] if r[10] == self.key and r[6] == "Garage")
+            self.assertEqual(row[11], "2-3")
+        self.sell(1)
+        self.assertTrue(self.garages().review)
+        choose_serials(self.book, self.a, self.garages(), "3")
+        self.assertFalse(self.garages().review)
+
+    def test_identical_lots_keep_a_common_id_in_the_spreadsheet(self):
+        b = self.book
+        other = b.save_asset(
+            self.a, "property", "2024-01-02", "100", "USD", name="AB", country="France", lots=[("Garage", 1)]
+        )
+        other_unit = replace(self.garage, asset_id=other, serial=1)
+        self.create(units=[replace(self.garage, serial=1)], tenant="A")
+        self.create(units=[other_unit], tenant="B")
+        for _ in range(2):
+            data = workbook(b)
+            links = {r[10]: r[1] for r in data["Immobilier"] if r[3] == "Entrée"}
+            self.assertEqual({r[2]: r[3] for r in data["Biens loués"]}, {"A": self.key, "B": other})
+            self.assertLess(links[other], links[self.key])
+            b.save_asset(self.a, "cash", "2023-01-01", "30", "USD")
+
+    def test_v5_import_and_upgrade_keep_rental_history_and_numbers(self):
+        r = self.create(release="2026-03-01")
+        set_paid(self.book, self.a, r, "2026-01", True, "2026-01-07")
+        self.sell(1)
+        path = self.root / "0.1.5.sqlite3"
+        self.book.backup(path)
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute("DROP TABLE lease_choice")
+            db.execute("PRAGMA user_version=5")
+        before = path.read_bytes()
+        with closing(read_backup(path)) as staged:
+            self.assertEqual(leases(staged), leases(self.book))
+            self.assertEqual(list(self.garages(book=staged).serials()), [1, 3])
+        self.assertEqual(path.read_bytes(), before)
+        with closing(Ledger(path)) as live:
+            self.assertEqual(workbook(live), workbook(self.book))
+            self.assertEqual(choices(live), {})
 
     def test_multiple_units_one_rent_and_no_ledger_changes(self):
         b = self.book

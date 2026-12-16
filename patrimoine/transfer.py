@@ -43,6 +43,8 @@ def _layout(source, dest, version):
     if version < 5:
         for name in RENT_TABLES:
             del layout[name]
+    elif version == 5:
+        del layout["lease_choice"]
     if version < 4:
         layout["outflow"].remove("sequence")
         layout["asset"].remove("sequence")
@@ -231,7 +233,7 @@ def read_backup(path, current=None):
 
 
 def revision(book):
-    return book.db.execute("PRAGMA data_version").fetchone()[0], book.db.total_changes
+    return book.data_version(), book.db.total_changes
 
 
 def restore(book, staged, expected, safety_folder=None):

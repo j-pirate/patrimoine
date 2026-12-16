@@ -11,7 +11,7 @@ from unittest.mock import patch
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
-from patrimoine.ledger import TABLES, Ledger
+from patrimoine.ledger import RENT_TABLES, TABLES, Ledger
 from patrimoine.movements import movements
 from patrimoine.spreadsheet import MIME, SHEETS, workbook, write_ods
 from patrimoine.transfer import counts, read_backup, restore, revision
@@ -170,9 +170,8 @@ class Transfer(unittest.TestCase):
 
     def test_previous_version_migrates_in_memory_only(self):
         with closing(sqlite3.connect(self.file)) as db, db:
-            db.execute("DROP TABLE rent_payment")
-            db.execute("DROP TABLE lease_unit")
-            db.execute("DROP TABLE lease")
+            for table in reversed(RENT_TABLES):
+                db.execute("DROP TABLE " + table)
             db.execute("ALTER TABLE outflow DROP COLUMN sequence")
             db.execute("ALTER TABLE asset RENAME COLUMN sequence TO number")
             db.execute("PRAGMA user_version=3")

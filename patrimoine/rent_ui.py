@@ -2,7 +2,6 @@
 
 import sqlite3
 from datetime import date, datetime
-from itertools import islice
 from pathlib import Path
 from zipfile import BadZipFile
 
@@ -12,7 +11,18 @@ from PyQt5.QtWidgets import QCheckBox, QFileDialog, QFrame, QGridLayout, QWidget
 from .art import BORDER, MUTED, TEAL
 from .forms import CountInput, DayInput, Dialog, entry, field, inform
 from .ledger import money, number, plain
-from .rentals import MONTHS, inventory, leases, save_lease, set_paid
+from .rentals import (
+    MONTHS,
+    booking_issue,
+    choices,
+    choose_serials,
+    format_serials,
+    inventory,
+    leases,
+    overlaps,
+    save_lease,
+    set_paid,
+)
 from .spreadsheet import write_ods
 from .widgets import MASK, Combo, button, card, label, layout, line, pill, row, tile
 
@@ -56,13 +66,38 @@ def change_lease(parent, lease, release):
     )
 
 
-def pages(blocks, offset, limit):
-    def units():
-        for block in blocks:
-            for n in block.serials():
-                yield block, block.unit(n)
+def unit_summary(parent, units):
+    """Un seul rappel du lot par ligne, même pour plusieurs biens du même achat."""
+    lots = {}
+    for unit in units:
+        key = unit.asset_id, unit.name, unit.country
+        lots.setdefault(key, []).append(f"{unit.kind} {unit.serial}")
+    lines = []
+    for (key, name, country), titles in lots.items():
+        asset = parent.origins.get(key)
+        reference = f"Lot {key}"
+        if asset and asset["kind"] == "property":
+            reference += f" · Entrée n° {asset['number']}"
+        lines.append(f"{name} · {', '.join(titles)} ({country}) · {reference}")
+    return "\n".join(lines)
 
-    return list(islice(units(), offset, offset + limit))
+
+def pages(blocks, offset, limit):
+    rows = []
+    for block in blocks:
+        if offset >= block.count:
+            offset -= block.count
+            continue
+        for lo, hi in block.spans:
+            if offset >= hi - lo + 1:
+                offset -= hi - lo + 1
+                continue
+            start = lo + offset
+            offset = 0
+            rows.extend((block, block.unit(n)) for n in range(start, min(hi + 1, start + limit - len(rows))))
+            if len(rows) == limit:
+                return rows
+    return rows
 
 
 def pager(bar, index, length, size, jump):
@@ -80,6 +115,46 @@ def pager(bar, index, length, size, jump):
 
 def portfolio_size(blocks):
     return sum(x.count for x in blocks)
+
+
+class SerialForm(Dialog):
+    """Préciser les identités après une sortie partielle sans changer le nombre de biens."""
+
+    def __init__(self, parent, blocks):
+        super().__init__(parent, "Numéros conservés", width=546)
+        self.owner = parent
+        self.blocks = blocks
+        self.choice = Combo()
+        self.choice.setMinimumContentsLength(12)
+        self.choice.setSizeAdjustPolicy(Combo.AdjustToMinimumContentsLengthWithIcon)
+        for block in blocks:
+            a = block.asset
+            name = f"Entrée n° {a['number']} · {a['name']} · {block.kind} ({a['country']})"
+            self.choice.addItem(name)
+            self.choice.setItemData(self.choice.count() - 1, name, Qt.ToolTipRole)
+        self.body.addLayout(field("Lot et type de bien", self.choice))
+        self.info = label("", 14, MUTED, wrap=True)
+        self.body.addWidget(self.info)
+        self.numbers = entry("Ex. 1, 3-5")
+        self.body.addLayout(field("Numéros des biens encore détenus", self.numbers))
+        self.body.addWidget(label(
+            "Séparez les numéros par des virgules. Pour les biens 1, 3, 4 et 5, écrivez 1, 3-5. "
+            "Ce choix ne change ni les sorties ni les anciennes fiches de location.",
+            13, MUTED, wrap=True,
+        ))
+        self.choice.currentIndexChanged.connect(self.load)
+        self.load(0)
+
+    def load(self, index):
+        block = self.blocks[index]
+        self.choice.setToolTip(self.choice.currentText())
+        self.numbers.setText(format_serials(block.spans))
+        self.info.setText(f"Biens conservés  ·  {block.count} sur {block.initial}")
+        self.error.hide()
+
+    def commit(self):
+        block = self.blocks[self.choice.currentIndex()]
+        choose_serials(self.owner.book, self.owner.scope, block, self.numbers.text())
 
 
 class LeaseForm(Dialog):
@@ -147,7 +222,7 @@ class LeaseForm(Dialog):
         if previous:
             self.body.addWidget(label("Biens de la location", 14, bold=True))
             self.body.addWidget(
-                label("\n".join(f"{u.title} · {u.country}" for u in previous.units), 14, MUTED, wrap=True)
+                label(unit_summary(parent, previous.units), 14, MUTED, wrap=True)
             )
             self.body.addWidget(
                 label(
@@ -252,7 +327,7 @@ class LeaseForm(Dialog):
         reserved = {
             u.key
             for lease in self.records
-            if (not lease.release or lease.release > start) and (not end or lease.start < end)
+            if overlaps(lease, start, end)
             for u in lease.units
         }
         for u, (check, note, block) in self.checks.items():
@@ -261,6 +336,10 @@ class LeaseForm(Dialog):
                 status = "Acquis le " + french(block.asset["day"])
             elif u.key in reserved:
                 status = "Déjà loué"
+            issue = booking_issue(block, self.records, start, end)
+            if issue and not status:
+                status = "À vérifier"
+            note.setToolTip(issue)
             check.setEnabled(not status or check.isChecked())
             note.setText(status)
 
@@ -285,7 +364,7 @@ class ReleaseForm(Dialog):
         self.owner = parent
         self.lease = lease
         self.body.addWidget(label(lease.tenant, 16, bold=True, wrap=True))
-        self.body.addWidget(label("\n".join(u.title for u in lease.units), 14, MUTED, wrap=True))
+        self.body.addWidget(label(unit_summary(parent, lease.units), 14, MUTED, wrap=True))
         self.end = calendar(lease.release)
         self.end.setMinimumDate(QDate.fromString(lease.start, Qt.ISODate).addDays(1))
         self.body.addLayout(field("Premier jour libre", self.end))
@@ -338,7 +417,7 @@ class RentSheet(Dialog):
                 header.addWidget(button("Terminer", lambda: self.done(3), height=35))
         self.body.addLayout(header)
         self.body.addWidget(
-            label("   •   ".join(f"{u.title} ({u.country})" for u in lease.units), 14, wrap=True)
+            label(unit_summary(parent, lease.units), 14, wrap=True)
         )
         rent = row(gap=10)
         for key, value in (("HT", lease.net), ("TVA", lease.tax), ("TTC", lease.total)):
@@ -470,9 +549,23 @@ class RentPage(QWidget):
         self.today = date.today().isoformat()
         self.names = {s.id: s.name for s in parent.options if s.kind == "person"}
         self.records = leases(parent.book, parent.scope)
-        self.blocks = inventory(parent.items, self.records, self.today)
+        self.blocks = inventory(parent.items, self.records, self.today, choices(parent.book))
+        self.partial = [b for b in self.blocks if b.count < b.initial]
         self.active = [r for r in self.records if r.state(self.today) != "Terminée"]
         self.past = [r for r in self.records if r.state(self.today) == "Terminée"]
+        known = {block.key: block for block in self.blocks}
+        self.uncertain = {block.key for block in self.blocks if block.review}
+        unmatched = False
+        for lease in self.active:
+            for unit in lease.units:
+                block = known.get(unit.key[:2])
+                if not block or not block.contains(unit.serial):
+                    unmatched = True
+                    if lease.state(self.today) == "En cours":
+                        if block:
+                            self.uncertain.add(block.key)
+                        else:
+                            self.uncertain.update(key for key in known if key[0] == unit.asset_id)
         self.size = portfolio_size(self.blocks)
         self.box = layout(self, 12)
         if not self.records and not self.blocks:
@@ -522,19 +615,25 @@ class RentPage(QWidget):
                 )
             )
         elif mode == "units":
-            free = sum(max(0, b.count - len(b.occupied)) for b in self.blocks)
+            free = sum(b.count - len(b.occupied) for b in self.blocks if b.key not in self.uncertain)
+            if self.partial and not parent.group:
+                tabs.addWidget(button("Numéros conservés", self.edit_serials, role="link", height=35))
             tabs.addWidget(
                 label(
                     f"{free} bien{'s' if free > 1 else ''} libre{'s' if free > 1 else ''}", 13, TEAL, True
                 )
             )
         self.box.addLayout(tabs)
-        occupied = sum(len(r.units) for r in self.active if r.state(self.today) == "En cours")
-        if occupied > sum(min(b.count, len(b.occupied)) for b in self.blocks):
+        if any(b.review for b in self.blocks):
+            self.box.addWidget(label(
+                "La quantité a changé. Vérifiez les numéros conservés dans Biens avant de relouer.",
+                13, "#8d5513", wrap=True,
+            ))
+        if unmatched:
             self.box.addWidget(
                 label(
-                    "Des biens loués ne figurent plus dans le patrimoine. Vérifiez la date de libération "
-                    "des locations concernées. Les sorties ne ferment pas les locations.",
+                    "Un bien loué ou réservé ne correspond plus au lot. Vérifiez le type de bien, "
+                    "les numéros conservés et les dates. Les sorties ne ferment pas les locations.",
                     13,
                     "#8d5513",
                     wrap=True,
@@ -561,6 +660,10 @@ class RentPage(QWidget):
                 label("Les règlements sont suivis ici, sans effet sur le patrimoine.", 13, MUTED, wrap=True)
             )
 
+    def edit_serials(self):
+        if self.owner.current_view() and SerialForm(self.owner, self.partial).exec_():
+            self.show_tab("units")
+
     def show_tab(self, mode):
         self.owner.rent_mode = mode
         self.owner.redraw()
@@ -574,7 +677,7 @@ class RentPage(QWidget):
             who += f"   ·   {self.names[lease.person]}"
         title = layout(gap=4)
         title.addWidget(label(who, 16, bold=True, wrap=True))
-        title.addWidget(label("   •   ".join(u.title for u in lease.units), 13, MUTED, wrap=True))
+        title.addWidget(label(unit_summary(self.owner, lease.units), 13, MUTED, wrap=True))
         bar.addLayout(title, 4)
         stage = lease.state(self.today)
         state = layout(gap=5)
@@ -621,10 +724,15 @@ class RentPage(QWidget):
             bar.addLayout(info, 3)
             lease = block.occupied.get(u.serial)
             bar.addWidget(label(lease.tenant if lease else "", 14, MUTED, wrap=True), 2)
-            bar.addWidget(pill("Loué") if lease else pill("Non loué", MUTED, "#edf2f6"))
+            if lease:
+                bar.addWidget(pill("Loué"))
+            elif block.key in self.uncertain:
+                bar.addWidget(pill("À vérifier", "#8d5513", "#fff2dd"))
+            else:
+                bar.addWidget(pill("Non loué", MUTED, "#edf2f6"))
             if lease:
                 bar.addWidget(button("Fiche", lambda r=lease: self.sheet(r), "right", "link", height=35))
-            elif not self.owner.group:
+            elif not self.owner.group and not block.review:
                 bar.addWidget(button("Louer", lambda unit=u: self.new(unit), "plus", "link", height=35))
             box.addLayout(bar)
         if self.grid is None:
@@ -667,6 +775,8 @@ class RentPage(QWidget):
             )
 
     def new(self, unit=None):
+        if not self.owner.current_view():
+            return
         if not self.blocks:
             inform(
                 self.owner,
@@ -684,6 +794,8 @@ class RentPage(QWidget):
     def sheet(self, lease):
         year = None
         while lease:
+            if not self.owner.current_view():
+                return
             dlg = RentSheet(self.owner, lease, year)
             result = dlg.exec_()
             year = dlg.year.value()

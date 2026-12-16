@@ -14,7 +14,7 @@ from PyQt5.QtWidgets import (
 )
 
 from .art import MUTED, TEAL, glyph, icon
-from .ledger import TITLES, UNITS, money, number, plain, prepare_outflow
+from .ledger import MAX_WHOLE, TITLES, UNITS, money, number, plain, prepare_outflow
 from .movements import cash_limit, mixed, preview_cash, remaining
 from .widgets import DANGER, Combo, button, label, layout, line, row, scroll
 
@@ -50,6 +50,8 @@ def field(caption, control):
 class Dialog(QDialog):
     def __init__(self, parent, title, action="Enregistrer", width=474, role="primary", symbol=None):
         super().__init__(parent)
+        self._ledger = getattr(parent, "book", None) if action != "Fermer" else None
+        self._version = self._ledger.view_version if self._ledger else None
         self.setWindowTitle(title)
         self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
         self.setFixedWidth(width)
@@ -101,6 +103,8 @@ class Dialog(QDialog):
 
     def save(self):
         try:
+            if self._version is not None and self._version != self._ledger.data_version():
+                raise ValueError("La base a changé. Annulez puis rouvrez la fiche.")
             self.result_value = self.commit()
         except (ValueError, sqlite3.Error, OSError) as exc:
             self.problem(str(exc))
@@ -319,7 +323,8 @@ class AssetForm(Dialog):
         self.day.setDate(QDate.fromString(current["day"], Qt.ISODate) if current else QDate.currentDate())
         self.day.setKeyboardTracking(False)
         self.day.setAccessibleName("Date")
-        self.money = entry("0,00", plain(current["amount"]) if current else "")
+        # Le nombre de décimales du prix détermine l’arrondi des sorties au prorata.
+        self.money = entry("0,00", format(current["amount"], "f").replace(".", ",") if current else "")
         self.currency = Combo()
         self.currency.setAccessibleName("Devise")
         self.load_codes(current["code"] if current else None)
@@ -600,6 +605,11 @@ class OutflowForm(Dialog):
 
     def fill(self):
         if self.item["kind"] == "cash":
+            if self.limit["amount"] >= 10**MAX_WHOLE:
+                self.problem(
+                    f"Le solde dépasse {MAX_WHOLE} chiffres entiers. Répartissez le retrait en plusieurs sorties."
+                )
+                return
             self.money.setText(plain(self.limit["amount"]))
         elif self.item["kind"] == "metal":
             self.quantity.setText(plain(self.limit["quantity"]))

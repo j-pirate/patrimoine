@@ -124,58 +124,162 @@ def leases(book, scope=None):
     ]
 
 
+def parse_serials(text):
+    """Lire des intervalles inclusifs sans matérialiser jusqu’à 999 999 numéros."""
+    spans = []
+    for part in text.split(","):
+        match = re.fullmatch(r"([0-9]{1,6})(?: *- *([0-9]{1,6}))?", part.strip())
+        if not match:
+            raise ValueError("Indiquez les numéros séparés par des virgules, par exemple 1, 3-5.")
+        first, last = match.groups()
+        spans.append((int(first), int(last or first)))
+    result = []
+    for lo, hi in sorted(spans):
+        if not 1 <= lo <= hi or (result and lo <= result[-1][1]):
+            raise ValueError("Vérifiez les numéros et les intervalles. Chaque bien doit figurer une seule fois.")
+        if result and lo == result[-1][1] + 1:
+            result[-1] = (result[-1][0], hi)
+        else:
+            result.append((lo, hi))
+    return tuple(result)
+
+
+def format_serials(spans):
+    return ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in spans)
+
+
+def _default_spans(count, preferred):
+    """Garder les numéros connus des baux, puis compléter par ordre croissant."""
+    prefix = count - len(preferred)
+    spans = []
+    for n in sorted(preferred):
+        if n <= prefix + 1:
+            prefix += 1
+        elif spans and spans[-1][1] + 1 == n:
+            spans[-1] = (spans[-1][0], n)
+        else:
+            spans.append((n, n))
+    if prefix:
+        spans.insert(0, (1, prefix))
+    return tuple(spans)
+
+
 @dataclass(frozen=True)
 class Stock:
-    """Une ligne de lot. Les grands lots sont parcourus à la demande."""
-
     asset: dict
     kind: str
     count: int
     occupied: dict
+    spans: tuple
+    review: bool = False
 
     @property
     def key(self):
         return self.asset["id"], self.kind.casefold()
 
+    @property
+    def initial(self):
+        return dict(self.asset["lots"])[self.kind]
+
     def unit(self, serial):
         return Unit(self.asset["id"], self.kind, serial, self.asset["name"], self.asset["country"])
 
+    def contains(self, n):
+        return any(lo <= n <= hi for lo, hi in self.spans)
+
     def serials(self):
-        # Une sortie du registre ne désigne pas le numéro du bien. Conserver en priorité
-        # les numéros loués et compléter avec les premiers numéros libres.
-        if len(self.occupied) >= self.count:
-            yield from sorted(self.occupied)[: self.count]
-            return
-        free = self.count - len(self.occupied)
-        reserved = iter(sorted(self.occupied))
-        taken = next(reserved, None)
-        for k in range(1, self.count + 1):
-            if k == taken:
-                yield k
-                taken = next(reserved, None)
-            elif free:
-                yield k
-                free -= 1
-            else:
-                break
-        if taken:
-            yield taken
-            yield from reserved
+        for lo, hi in self.spans:
+            yield from range(lo, hi + 1)
 
 
-def inventory(entries, records, day):
+def choices(book):
+    return {(r[0], r[1]): r[2] for r in book.db.execute("SELECT asset_id,kind,serials FROM lease_choice")}
+
+
+def _fits(spans, count, initial):
+    return spans[-1][1] <= initial and sum(b - a + 1 for a, b in spans) == count
+
+
+def inventory(entries, records, day, selections=None):
+    """La date de consultation agit sur l’occupation, jamais sur l’identité d’un bien."""
     busy = defaultdict(dict)
+    history = defaultdict(dict)
     for lease in records:
-        if lease.state(day) == "En cours":
-            for u in lease.units:
-                busy[u.key[:2]][u.serial] = lease
-    return [
-        Stock(a, kind, n, busy[a["id"], kind.casefold()])
-        for a in entries
-        if a["kind"] == "property"
-        for kind, n in a["balance"]["lots"]
-        if n
-    ]
+        for unit in lease.units:
+            key = unit.key[:2]
+            history[key].setdefault(unit.serial, lease)
+            if lease.state(day) == "En cours":
+                busy[key][unit.serial] = lease
+    result = []
+    for asset in entries:
+        if asset["kind"] != "property":
+            continue
+        initial = dict(asset["lots"])
+        for kind, count in asset["balance"]["lots"]:
+            if not count:
+                continue
+            key = asset["id"], kind.casefold()
+            saved = (selections or {}).get(key)
+            spans = parse_serials(saved) if saved and count < initial[kind] else ()
+            review = bool(spans and not _fits(spans, count, initial[kind]))
+            if not spans or review:
+                # Favoriser les engagements en cours à la sortie du bien ou pris pour plus tard.
+                last = max((out["day"] for out in asset["outflows"] if kind in dict(out["lots"])),
+                           default=asset["day"])
+                known = {n: r for n, r in history[key].items() if n <= initial[kind]}
+                priority = sorted(known, key=lambda n: (bool(known[n].release and known[n].release <= last), n))
+                spans = _default_spans(count, priority[:count])
+            result.append(Stock(asset, kind, count, busy[key], spans, review))
+    return result
+
+
+def choose_serials(book, scope, block, text):
+    """Lever une ambiguïté dans Loyers sans réécrire la vente ou les baux."""
+    book._owner(scope)
+    spans = parse_serials(text)
+    with book.writing():
+        records = leases(book, scope)
+        blocks = inventory(book.assets(scope), records, date.today().isoformat(), choices(book))
+        current = next((b for b in blocks if b.key == block.key), None)
+        if not current or current.asset != block.asset or current.spans != block.spans:
+            raise ValueError("Ce lot a changé. Rouvrez la liste des biens.")
+        if not _fits(spans, current.count, current.initial):
+            raise ValueError(f"Indiquez exactement {current.count} numéro(s) compris entre 1 et {current.initial}.")
+        candidate = replace(current, spans=spans, review=False)
+        today = date.today().isoformat()
+        for lease in records:
+            if lease.release and lease.release <= today:
+                continue
+            for unit in lease.units:
+                if unit.key[:2] == block.key and not candidate.contains(unit.serial):
+                    raise ValueError(f"{unit.title} est encore loué ou réservé. Vérifiez la fin de sa location.")
+        book.db.execute(
+            """INSERT INTO lease_choice(asset_id,kind,serials) VALUES (?,?,?)
+               ON CONFLICT(asset_id,kind) DO UPDATE SET serials=excluded.serials""",
+            (*block.key, format_serials(spans)),
+        )
+
+
+def overlaps(lease, start, release):
+    return (not lease.release or lease.release > start) and (not release or lease.start < release)
+
+
+def booking_issue(block, records, start, release, excluding=None):
+    """Un bail devenu ambigu après correction du lot ne doit pas libérer un bien fictif."""
+    if block.review:
+        return "Vérifiez les numéros conservés dans Biens."
+    types = {name.casefold() for name, _ in block.asset["lots"]}
+    for lease in records:
+        if lease.id == excluding or not overlaps(lease, start, release):
+            continue
+        for unit in lease.units:
+            if unit.asset_id != block.asset["id"]:
+                continue
+            if unit.kind.casefold() not in types:
+                return f"Le type « {unit.kind} » loué à {lease.tenant} a changé. Vérifiez le lot et les dates."
+            if unit.key[:2] == block.key and not block.contains(unit.serial):
+                return f"{unit.title} est encore loué à {lease.tenant} sur cette période. Vérifiez les numéros."
+    return ""
 
 
 def _period(start, release):
@@ -205,11 +309,7 @@ def _check_booking(records, units, start, release, excluding=None):
     if not units or len(chosen) != len(units):
         raise ValueError("Sélectionnez au moins un bien, une seule fois chacun.")
     for other in records:
-        if (
-            other.id == excluding
-            or (other.release and other.release <= start)
-            or (release and release <= other.start)
-        ):
+        if other.id == excluding or not overlaps(other, start, release):
             continue
         for u in other.units:
             if u.key in chosen:
@@ -228,8 +328,7 @@ def save_lease(book, scope, units, tenant, start, net, tax="", code="EUR", relea
     values = _values(tenant, start, release, net, tax, code)
     args = (*values[:3], str(values[3]), str(values[4]), values[5])
     units = tuple(units)
-    with book.db:
-        book.db.execute("BEGIN IMMEDIATE")
+    with book.writing():
         records = leases(book, scope)
         if previous is not None:
             _current(records, previous)
@@ -243,25 +342,35 @@ def save_lease(book, scope, units, tenant, start, net, tax="", code="EUR", relea
                 raise ValueError(
                     "Ces dates excluent un mois payé. Vérifiez ses règlements avant de continuer."
                 )
-            _check_booking(records, units, start, release, previous.id)
+        excluded = previous.id if previous else None
+        _check_booking(records, units, start, release, excluded)
+        # Raccourcir un bail ou corriger son montant reste possible même après une vente.
+        extending = not previous or start < previous.start or (
+            previous.release and (not release or release > previous.release)
+        )
+        if extending:
+            blocks = inventory(book.assets(scope), records, start, choices(book))
+            stock = {block.key: block for block in blocks}
+            for u in units:
+                block = stock.get(u.key[:2])
+                if (
+                    not block
+                    or (not previous and u != block.unit(u.serial))
+                    or type(u.serial) is not int
+                    or not block.contains(u.serial)
+                ):
+                    raise ValueError("Ce bien n’est plus disponible pour ce profil. Rouvrez la liste.")
+                if start < block.asset["day"]:
+                    raise ValueError(f"{u.title} n’était pas encore acquis à la date de début.")
+                issue = booking_issue(block, records, start, release, excluded)
+                if issue:
+                    raise ValueError(issue)
+        if previous:
             book.db.execute(
-                "UPDATE lease SET tenant=?, start=?, release=?, net=?, tax=?, code=? WHERE id=? AND person=?",
+                """UPDATE lease SET tenant=?, start=?, release=?, net=?, tax=?, code=? WHERE id=? AND person=?""",
                 (*args, previous.id, owner),
             )
             return previous.id
-        _check_booking(records, units, start, release)
-        stock = {block.key: block for block in inventory(book.assets(scope), records, start)}
-        for u in units:
-            block = stock.get(u.key[:2])
-            if (
-                not block
-                or u != block.unit(u.serial)
-                or type(u.serial) is not int
-                or u.serial not in block.serials()
-            ):
-                raise ValueError("Ce bien n’est plus disponible pour ce profil. Rouvrez la liste.")
-            if start < block.asset["day"]:
-                raise ValueError(f"{u.title} n’était pas encore acquis à la date de début.")
         key = book.db.execute(
             "INSERT INTO lease(person,tenant,start,release,net,tax,code) VALUES (?,?,?,?,?,?,?)",
             (owner, *args),
@@ -280,8 +389,7 @@ def set_paid(book, scope, lease, month, paid, paid_on=None):
         raise ValueError("Ce mois se situe hors de la location.")
     if paid_on is not None:
         paid_on = valid_day(paid_on)
-    with book.db:
-        book.db.execute("BEGIN IMMEDIATE")
+    with book.writing():
         _current(leases(book, scope), lease)
         if paid:
             book.db.execute(
@@ -306,6 +414,10 @@ def validate_rentals(book):
         if not ok:
             raise ValueError("La sauvegarde contient une location incohérente.")
 
+    for asset_id, kind, serials in book.db.execute("SELECT asset_id,kind,serials FROM lease_choice"):
+        require(type(asset_id) is int and asset_id > 0)
+        require(isinstance(kind, str) and kind == clean(kind, "Le type", 144).casefold())
+        require(isinstance(serials, str) and format_serials(parse_serials(serials)) == serials)
     assets = dict(book.db.execute("SELECT id,person FROM asset"))
     for net, tax in book.db.execute("SELECT net,tax FROM lease"):
         for amount in (net, tax):

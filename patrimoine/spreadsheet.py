@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from .ledger import TITLES, plain, summarize
 from .movements import movements
-from .rentals import MONTHS, leases
+from .rentals import MONTHS, choices, format_serials, inventory, leases
 
 MIME = "application/vnd.oasis.opendocument.spreadsheet"
 # Les largeurs sont exprimées en centimètres.
@@ -74,8 +74,10 @@ SHEETS = {
             "Nombre signé",
             "Reste sur l’entrée",
             "Entrée n°",
+            "Identifiant du lot",
+            "N° des biens conservés",
         ),
-        (4, 2, 3, 3, 6, 4, 4, 3, 4, 2),
+        (4, 2, 3, 3, 6, 4, 4, 3, 4, 2, 4, 5),
     ),
     "Totaux": (
         ("Type", "Nom", "Total en USD", "Taux manquants", "Devise", "Solde en devise"),
@@ -132,7 +134,7 @@ SHEETS = {
 }
 
 
-def _transactions(sheets, owner, entries):
+def _transactions(sheets, owner, entries, retained):
     by_id = {entry["id"]: entry for entry in entries}
     for op in movements(entries, ascending=True):
         debit = op["outflow_id"] is not None
@@ -195,7 +197,10 @@ def _transactions(sheets, owner, entries):
         )
         for label, count in op["lots"]:
             left = None if debit else dict(src["balance"]["lots"])[label]
-            sheets["Immobilier"].append((*ref, op["country"], label, count * sign, left, src["number"]))
+            numbers = retained.get((src["id"], label.casefold())) if left else None
+            sheets["Immobilier"].append(
+                (*ref, op["country"], label, count * sign, left, src["number"], src["id"], numbers)
+            )
 
 
 def workbook(book):
@@ -203,6 +208,7 @@ def workbook(book):
     sheets = {name: [] for name in SHEETS}
     codes, scopes, active = book.currencies(), book.scopes(), book.remembered()
     people = {s.id: s.name for s in scopes if s.kind == "person"}
+    selections = choices(book)
     for code, info in codes.items():
         sheets["Devises"].append((code, info["name"], info["symbol"], info["rate"]))
     for s in scopes:
@@ -210,7 +216,9 @@ def workbook(book):
         entries = book.assets(s)
         if s.kind == "person":
             sheets["Profils"].append((s.name, selected))
-            _transactions(sheets, s.name, entries)
+            blocks = inventory(entries, leases(book, s), date.today().isoformat(), selections)
+            retained = {b.key: "À vérifier" if b.review else format_serials(b.spans) for b in blocks}
+            _transactions(sheets, s.name, entries, retained)
         else:
             for member in s.members:
                 sheets["Groupes"].append((s.name, people[member], selected))
@@ -370,6 +378,8 @@ def write_ods(book, path, *, rental_scope=None):
     else:
         with book.db:
             book.db.execute("BEGIN")
+            book.db.execute("SELECT count(*) FROM person").fetchone()
+            book.check_view()
             sheets = rental_workbook(book, rental_scope)
     target.touch(mode=0o600, exist_ok=False)
     try:

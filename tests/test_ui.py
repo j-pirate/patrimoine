@@ -1,8 +1,10 @@
 """Parcours Qt sans écran ni données personnelles."""
 
 import os
+import socket
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -13,13 +15,15 @@ from PyQt5.QtGui import QMouseEvent, QPalette
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QCheckBox, QDialog, QLabel, QPushButton
 
-from patrimoine.__main__ import application
+from patrimoine.__main__ import application, claim_window
+from patrimoine.example import example
 from patrimoine.forms import AssetForm, CurrencyForm, OutflowForm, ScopeForm
 from patrimoine.ledger import Ledger, summarize
-from patrimoine.rent_ui import LeaseForm, PaymentDate, ReleaseForm, RentSheet
-from patrimoine.transfer import read_backup
+from patrimoine.rent_ui import LeaseForm, PaymentDate, ReleaseForm, RentSheet, SerialForm
+from patrimoine.spreadsheet import workbook
+from patrimoine.transfer import read_backup, restore, revision
 from patrimoine.widgets import MASK, Banner, Diagram, Selector
-from patrimoine.window import MainWindow
+from patrimoine.window import PAGE_SIZE, MainWindow
 
 
 def click(widget):
@@ -72,6 +76,136 @@ class Workflow(unittest.TestCase):
         self.app.processEvents()
         if errors:
             raise errors[0]
+
+    def test_second_launch_activates_same_base_and_releases_lock_on_close(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "base.sqlite3"
+            with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as second:
+                with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as first:
+                    self.assertTrue(claim_window(first, path))
+                    self.assertFalse(claim_window(second, path))
+                    self.assertEqual(first.recv(16), b"show")
+                self.assertTrue(claim_window(second, path))
+
+    def test_stale_form_and_old_profile_after_external_import(self):
+        with tempfile.TemporaryDirectory() as d, closing(example(True)) as alice, closing(Ledger()) as bob:
+            path = Path(d) / "active.sqlite3"
+            alice.remember(alice.scopes()[0])
+            alice.backup(path)
+            b = Ledger(path)
+            w = MainWindow(b)
+            self.addCleanup(w.close)
+            w.show()
+            w.navigate("wallet")
+            who = w.scope
+            old = next(i for i in w.items if i["kind"] == "cash")
+            form = AssetForm(w, b, who, old)
+            with closing(Ledger(path)) as other:
+                other.save_asset(who, "cash", old["day"], "3500", "EUR", name="Nouveau libellé", key=old["id"])
+                form.money.setText("1250")
+                form.submit.click()
+                self.assertIn("changé", form.error.text())
+                form.reject()
+                self.assertEqual(other.assets(who, old["id"])[0]["amount"], 3500)
+                w.navigate("rent")
+                self.assertTrue(w.rent_view.records)
+                person = bob.save_scope("person", "Bob")
+                bob.save_asset(person, "cash", "2026-01-01", "900", "USD")
+                restore(other, bob, revision(other))
+                with self.assertRaises(ValueError):
+                    b.save_asset(who, "cash", "2026-01-01", "110", "USD", key=1)
+                with self.assertRaises(ValueError):
+                    b.delete_asset(who, 1)
+                exported = Path(d) / "ancien-profil.ods"
+                with patch("patrimoine.rent_ui.QFileDialog.getSaveFileName", return_value=(str(exported), "")), \
+                        patch("patrimoine.rent_ui.inform") as info:
+                    w.rent_view.export()
+                self.assertFalse(exported.exists())
+                self.assertIn("changé", info.call_args.args[2])
+                self.assertFalse(w.current_view())
+                self.assertEqual(w.scope, person)
+                self.assertEqual(w.items[0]["amount"], 900)
+            w.close()
+
+    def test_price_scale_survives_unchanged_edit(self):
+        b = self.book
+        who = b.save_scope("person", "Alice")
+        for kind in ("metal", "property"):
+            key = b.save_asset(
+                who, kind, "2024-01-01", "100,000", "USD", name="Lot", country="France",
+                lots=[("Garage", 3)], quantity="3", unit="g",
+            )
+            b.save_outflow(who, key, "2024-01-02", quantity="1", lots=[("Garage", 1)])
+            item = b.assets(who, key)[0]
+            before = workbook(b)
+            form = AssetForm(self.window, b, who, item)
+            self.assertEqual(form.money.text(), "100,000")
+            form.submit.click()
+            self.assertEqual(form.result(), QDialog.Accepted)
+            self.assertEqual(str(b.assets(who, key)[0]["balance"]["amount"]), "66.667")
+            self.assertEqual(workbook(b), before)
+
+    def test_total_beyond_input_limit_requires_split(self):
+        b = self.book
+        a = b.save_scope("person", "Alice")
+        for amount in ("600000000000000", "400000000000000"):
+            b.save_asset(a, "cash", "2020-01-01", amount, "USD")
+        dlg = OutflowForm(self.window, b, a, b.assets(a))
+        dlg.show()
+        click(find(dlg, "Tout retirer"))
+        self.assertIn("plusieurs sorties", dlg.error.text())
+        self.assertEqual(dlg.money.text(), "")
+        dlg.reject()
+        self.assertEqual(len(workbook(b)["Journal"]), 2)
+
+    def test_paged_journal_preserves_global_search_sort_and_actions(self):
+        b, w = self.book, self.window
+        a = b.save_scope("person", "Alice")
+        reference = "Z" * 100
+        for n in range(PAGE_SIZE + 3):
+            b.save_asset(a, "cash", "2024-04-04", "1", "USD", name=f"Lot {n}" if n else reference)
+        b.save_outflow(a, 1, "2024-05-01", amount="2")
+        w.resize(820, 650)
+        w.select(a, "wallet")
+        self.app.processEvents()
+        self.assertEqual(len(w.rows), PAGE_SIZE)
+        self.assertEqual(w.view.horizontalScrollBar().maximum(), 0)
+        for action in ("Sortir", "Modifier", "Supprimer"):
+            self.assertFalse(find(w.rows[0][0], action).visibleRegion().isEmpty())
+        w.search.setText(reference)
+        self.assertEqual(len(w.rows), 2)  # La sortie est aussi reliée à cette entrée.
+        w.search.clear()
+        click(w.next_page)
+        self.assertEqual(len(w.rows), 4)
+        w.toggle_mask()
+        self.assertEqual(w.page_number.value(), 2)
+        w.search.setText("origine n° 1")
+        self.assertEqual([x.property("number") for x, _, _ in w.rows], [PAGE_SIZE + 4])
+        w.sort_selector.setCurrentIndex(1)
+        self.assertEqual(len(w.rows), 1)
+        w.search.clear()
+        self.assertEqual(w.rows[0][0].property("number"), PAGE_SIZE + 4)
+        w.sort_selector.setCurrentIndex(0)
+        w.reveal_movement(1, debit=True)
+        for _ in range(3):
+            self.app.processEvents()
+        self.assertEqual(w.page_number.value(), 2)
+        self.assertFalse(w.rows[-1][0].visibleRegion().isEmpty())
+
+    def test_adjust_retained_units_and_identify_lease(self):
+        w = self.window
+        w.toggle_demo()
+        w.select(w.book.scopes()[0], "rent")
+        w.rent_view.show_tab("units")
+        self.app.processEvents()
+        self.dialog(
+            lambda: click(find(w, "Numéros conservés")), SerialForm, lambda dlg: dlg.numbers.setText("1, 3")
+        )
+        self.assertEqual(list(w.rent_view.partial[0].serials()), [1, 3])
+        record = next(r for r in w.rent_view.records if r.tenant == "Atelier Rivage")
+        sheet = RentSheet(w, record, 2026)
+        self.assertTrue(any("Lot 6 · Entrée n° 3" in text.text() for text in sheet.findChildren(QLabel)))
+        sheet.reject()
 
     def test_from_empty_to_mixed_assets(self):
         w = self.window

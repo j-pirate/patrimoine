@@ -8,7 +8,7 @@ from PyQt5.QtTest import QTest
 from patrimoine.__main__ import application
 from patrimoine.example import example
 from patrimoine.forms import AssetForm, OutflowForm
-from patrimoine.rent_ui import LeaseForm, RentSheet
+from patrimoine.rent_ui import LeaseForm, RentSheet, SerialForm
 from patrimoine.widgets import Selector
 from patrimoine.window import MainWindow
 
@@ -43,6 +43,12 @@ def main():
     window.rent_view.show_tab("units")
     capture(window, "biens")
     page = window.rent_view
+    form = SerialForm(window, page.partial)
+    form.numbers.setText("1, 3")
+    form.show()
+    form.submit.setFocus()
+    capture(form, "numeros")
+    form.reject()
     lease = next(r for r in page.records if r.tenant == "Camille Durand")
     form = RentSheet(window, lease, 2026)
     form.show()
