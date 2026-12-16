@@ -1,12 +1,14 @@
-# Patrimoine pour Android · 1.0
+# Patrimoine pour Android · 1.1
 
-[Télécharger l’APK signé](https://github.com/j-pirate/patrimoine/releases/download/android-v1.0/Patrimoine-1.0.apk) · [SHA-256](https://github.com/j-pirate/patrimoine/releases/download/android-v1.0/SHA256SUMS) · [Version Linux](../README.md)
+[Télécharger l’APK signé](https://github.com/j-pirate/patrimoine/releases/download/android-v1.1/Patrimoine-1.1.apk) · [SHA-256](https://github.com/j-pirate/patrimoine/releases/download/android-v1.1/SHA256SUMS) · [Version Linux](../README.md)
 
 ## Installer
 
 Android 8.0 ou plus récent, avec Android System WebView à jour. L’APK universel couvre ARM 64 bits, ARM 32 bits et x86_64. Patrimoine fonctionne hors ligne, sans compte ni autorisation Internet.
 
-1. Téléchargez `Patrimoine-1.0.apk` sur le téléphone. Ouvrez-le depuis **Téléchargements** et touchez **Installer**.
+**Mise à jour depuis la 1.0.** Faites une sauvegarde via le dossier en haut à droite puis installez l’APK 1.1 par-dessus la 1.0. Conservez l’application installée pour garder vos données.
+
+1. Téléchargez `Patrimoine-1.1.apk` sur le téléphone. Ouvrez-le depuis **Téléchargements** et touchez **Installer**.
 2. Si Android le demande, autorisez l’installation pour l’application qui ouvre le fichier. Vous pouvez retirer cette autorisation après l’installation.
 3. Créez un profil, importez votre base ou découvrez l’exemple. Les essais avec Alice et Bob disparaissent en quittant l’exemple.
 
@@ -18,7 +20,7 @@ Android 8.0 ou plus récent, avec Android System WebView à jour. L’APK univer
 | --- | --- |
 | Linux → Android | Dans Patrimoine sur Linux, ouvrez **? → Exporter les données**. Copiez le `.sqlite3` sur le téléphone, par exemple par USB dans **Téléchargements**. |
 | Sur le téléphone | Ouvrez **Importer une sauvegarde** au premier lancement ou via le dossier en haut à droite. Touchez le nom du `.sqlite3`, évitez l’icône d’aperçu. Vérifiez les nombres affichés puis touchez **Remplacer les données**. |
-| Android → Linux | Touchez le dossier puis **Sauvegarder la base**. Copiez le `.sqlite3` sur l’ordinateur et ouvrez **? → Importer une sauvegarde** dans Patrimoine 1.0. |
+| Android → Linux | Touchez le dossier puis **Sauvegarder la base**. Copiez le `.sqlite3` sur l’ordinateur et ouvrez **? → Importer une sauvegarde** dans Patrimoine sur Linux. |
 | Annuler un import sur Android | Dans le dossier, ouvrez **Copies de sécurité** et sélectionnez la copie datée d’avant l’import. Vérifiez le récapitulatif avant de restaurer. |
 
 La sauvegarde `.sqlite3` comprend tous les profils, groupes, devises, taux, opérations et locations, avec dates, montants, descriptifs, quantités, biens et paiements. **Exporter le classeur** produit un `.ods` pour LibreOffice. **Exporter les loyers** limite le classeur aux locations du profil ou groupe actif. Seul le `.sqlite3` permet une restauration.
@@ -39,6 +41,12 @@ La sauvegarde `.sqlite3` comprend tous les profils, groupes, devises, taux, opé
 - **Journal** — Saisissez les entrées et sorties en valeurs positives. Touchez une ligne pour voir son solde ou ses origines, la modifier ou la supprimer. La numérotation suit les dates, puis l’ordre de saisie par profil. Recherchez `n° 2` ou `origine n° 2`.
 - **Sorties** — Le numéraire utilise les entrées les plus anciennes de la même devise. Pour un bien, choisissez le lot d’origine. La sortie respecte la quantité disponible. Pour un lot mixte, précisez le coût des biens retirés. En cas de vente, saisissez séparément la somme reçue.
 - **Loyers** — Sélectionnez un ou plusieurs biens, renseignez le locataire, les dates, le loyer HT et le montant de TVA. Touchez un mois pour enregistrer un règlement, sa date facultative ou décocher le paiement. Le premier jour libre termine le bail et conserve l’historique. Après une vente partielle, précisez les numéros conservés dans la liste des biens. Les loyers ne créent aucune opération dans le journal.
+
+### Supprimer une location ou un profil
+
+Avec le profil du propriétaire, ouvrez **Loyers** et touchez la fiche, y compris dans **Historique**. Descendez sous les douze mois et choisissez **[Supprimer la location](docs/suppression.png)**. Confirmer efface définitivement cette fiche et tous ses règlements. Les biens et le journal restent intacts. **Terminer la location** conserve l’historique.
+
+Pour supprimer ensuite le profil, ouvrez **Profils → nom du profil → Supprimer**. Il doit être sans location, sans opération et hors de tout groupe.
 
 ## Construire et vérifier
 

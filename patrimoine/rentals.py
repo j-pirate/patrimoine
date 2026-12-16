@@ -382,6 +382,34 @@ def save_lease(book, scope, units, tenant, start, net, tax="", code="EUR", relea
         return key
 
 
+def delete_lease(book, scope, lease):
+    """Supprimer une fiche et ses règlements sans toucher au journal ni aux autres baux."""
+    owner = book._owner(scope)
+    with book.writing():
+        records = leases(book, scope)
+        _current(records, lease)
+        # Après une vente partielle, le bail peut être le seul repère du numéro conservé.
+        affected = {unit.key[:2] for unit in lease.units}
+        saved = choices(book)
+        today = date.today().isoformat()
+        items = book.assets(scope)
+        before = {
+            b.key: b.spans
+            for b in inventory(items, records, today, saved)
+            if b.key in affected and b.key not in saved and b.count < b.initial
+        }
+        # Les lignes lease_unit et rent_payment de cette seule fiche suivent par cascade.
+        book.db.execute("DELETE FROM lease WHERE id=? AND person=?", (lease.id, owner))
+        if before:
+            remaining = [r for r in records if r.id != lease.id]
+            for block in inventory(items, remaining, today, saved):
+                if block.key in before and block.spans != before[block.key]:
+                    book.db.execute(
+                        "INSERT INTO lease_choice(asset_id,kind,serials) VALUES (?,?,?)",
+                        (*block.key, format_serials(before[block.key])),
+                    )
+
+
 def set_paid(book, scope, lease, month, paid, paid_on=None):
     """Une ligne par mois payé. La date de règlement reste facultative et indépendante du mois."""
     book._owner(scope)

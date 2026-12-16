@@ -60,12 +60,27 @@ def verify(page, phone, backup):
     """)
     page.goto(ORIGIN + "index.html")
     touch("demo")
+    touch("nav", "rent")
+    touch("lease", "1")
+    assert not page.locator('[data-act="removeLease"]').count()
+    touch("close")
     touch("switch")
     touch("choose", "person/1")
     touch("nav", "rent")
     touch("lease", "2")
     assert page.locator(".month").count() == 12
     touch("close")
+    before = page.evaluate("S.journal")
+    for key in ["1", "2"]:
+        touch("lease", key)
+        touch("removeLease")
+        touch("close")
+        assert page.locator(".month").count() == 12
+        touch("removeLease")
+        save()
+        assert not page.locator(f'[data-act="lease"][data-arg="{key}"]').count()
+        assert page.evaluate("S.journal") == before
+    assert page.evaluate("S.leases.map(l => l.id)") == [3]
     touch("demo")
     save()
     touch("profile")

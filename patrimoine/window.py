@@ -950,7 +950,8 @@ class MainWindow(QMainWindow):
             pair(
                 "Loyers",
                 "Choisissez un ou plusieurs biens du profil et ouvrez la fiche pour cocher les mois payés. "
-                "Terminer une location conserve son historique. Les loyers ne modifient pas le patrimoine.",
+                "Terminer conserve la fiche. Supprimer la location efface aussi ses règlements. "
+                "Les loyers ne modifient pas le patrimoine.",
             )
         )
         dlg.body.addLayout(

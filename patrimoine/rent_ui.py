@@ -9,13 +9,14 @@ from PyQt5.QtCore import QDate, Qt
 from PyQt5.QtWidgets import QCheckBox, QFileDialog, QFrame, QGridLayout, QWidget
 
 from .art import BORDER, MUTED, TEAL
-from .forms import CountInput, DayInput, Dialog, entry, field, inform
+from .forms import CountInput, DayInput, Dialog, confirm, entry, field, inform
 from .ledger import money, number, plain
 from .rentals import (
     MONTHS,
     booking_issue,
     choices,
     choose_serials,
+    delete_lease,
     format_serials,
     inventory,
     leases,
@@ -415,6 +416,7 @@ class RentSheet(Dialog):
             header.addWidget(button("Modifier", lambda: self.done(2), "edit", "quiet", height=35))
             if lease.state(self.today) == "En cours":
                 header.addWidget(button("Terminer", lambda: self.done(3), height=35))
+            self.footer.insertWidget(0, button("Supprimer la location", self.remove, "trash", "danger"))
         self.body.addLayout(header)
         self.body.addWidget(
             label(unit_summary(parent, lease.units), 14, wrap=True)
@@ -473,6 +475,19 @@ class RentSheet(Dialog):
         self.body.addWidget(label(note, 13, MUTED, wrap=True))
         self.year.valueChanged.connect(self.refresh)
         self.refresh()
+
+    def remove(self):
+        lease = self.lease
+        detail = (
+            f"{lease.tenant} · {period(lease)}\n{unit_summary(self.owner, lease.units)}\n\n"
+            "Cette fiche et tous ses règlements seront définitivement effacés. "
+            "Les biens et les opérations du journal seront conservés."
+        )
+        if confirm(
+            self, "Supprimer la location ?", detail, "Supprimer",
+            lambda: delete_lease(self.owner.book, self.owner.scope, lease),
+        ):
+            self.accept()
 
     def month(self, index):
         return f"{self.year.value():04d}-{index + 1:02d}"

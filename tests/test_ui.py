@@ -17,7 +17,7 @@ from PyQt5.QtWidgets import QApplication, QCheckBox, QDialog, QLabel, QPushButto
 
 from patrimoine.__main__ import application, claim_window
 from patrimoine.example import example
-from patrimoine.forms import AssetForm, CurrencyForm, OutflowForm, ScopeForm
+from patrimoine.forms import AssetForm, CurrencyForm, Dialog, OutflowForm, ScopeForm
 from patrimoine.ledger import Ledger, summarize
 from patrimoine.rent_ui import LeaseForm, PaymentDate, ReleaseForm, RentSheet, SerialForm
 from patrimoine.spreadsheet import workbook
@@ -792,6 +792,26 @@ class Workflow(unittest.TestCase):
         self.assertFalse(self.book.assets(a)[0]["outflows"])
         self.assertTrue(all(not b.occupied for b in w.rent_view.blocks))
 
+    def test_cancel_then_delete_from_history(self):
+        w = self.window
+        w.toggle_demo()
+        w.select(w.book.scopes()[0], "rent")
+        w.rent_view.show_tab("history")
+        record = w.rent_view.past[0]
+        before = w.book.assets(w.scope)
+        sheet = RentSheet(w, record)
+        sheet.show()
+        self.app.processEvents()
+        remove = find(sheet, "Supprimer la location")
+        QTimer.singleShot(0, lambda: self.app.activeModalWidget().reject())
+        click(remove)
+        self.assertTrue(sheet.isVisible())
+        self.assertEqual(w.rent_view.lookup(record.id), record)
+        self.dialog(lambda: click(remove), Dialog, lambda dlg: self.assertEqual(dlg.submit.text(), "Supprimer"))
+        self.assertFalse(sheet.isVisible())
+        self.assertIsNone(w.rent_view.lookup(record.id))
+        self.assertEqual(w.book.assets(w.scope), before)
+
     def test_rentals_read_only_group_mask_and_year_boundaries(self):
         w = self.window
         w.toggle_demo()
@@ -806,6 +826,7 @@ class Workflow(unittest.TestCase):
         sheet = RentSheet(w, record, 2025)
         sheet.show()
         self.app.processEvents()
+        self.assertFalse(any(b.text().strip() == "Supprimer la location" for b in sheet.findChildren(QPushButton)))
         self.assertTrue(all(not check.isEnabled() for _, check, _, _ in sheet.cells))
         self.assertFalse(sheet.prev.isEnabled())
         self.assertTrue(sheet.next.isEnabled())

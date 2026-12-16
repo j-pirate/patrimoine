@@ -2,20 +2,20 @@
 
 Application de bureau en français pour suivre un patrimoine individuel ou familial sur **Pop!_OS 22.04 LTS x86_64**. Elle fonctionne hors ligne et enregistre les données sur cet ordinateur.
 
-**Android** · [Télécharger l’APK 1.0](https://github.com/j-pirate/patrimoine/releases/download/android-v1.0/Patrimoine-1.0.apk) · [Installer et transférer la base entre Linux et Android](https://github.com/j-pirate/patrimoine/blob/main/android/README.md)
+**Android** · [Télécharger l’APK 1.1](https://github.com/j-pirate/patrimoine/releases/download/android-v1.1/Patrimoine-1.1.apk) · [Installer et transférer la base entre Linux et Android](https://github.com/j-pirate/patrimoine/blob/main/android/README.md)
 
-## Installation Linux de la version 1.0 du 16 décembre 2026
+## Installation Linux de la version 1.1 du 16 décembre 2026
 
-[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.0/patrimoine_1.0_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v1.0) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.0/SHA256SUMS)
+[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.1/patrimoine_1.1_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v1.1) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.1/SHA256SUMS)
 
-**Avant la mise à jour**, ouvrez **? → Exporter les données** en 0.1.4 ou 0.1.5, ou **? → Sauvegarder la base** sur les versions précédentes. Conservez le fichier `.sqlite3` et fermez toutes les fenêtres de Patrimoine. Au premier lancement, la 1.0 adapte la base existante pour mémoriser les numéros des biens conservés. Inutile de réimporter la sauvegarde. Gardez-la pour pouvoir revenir à l’ancienne version.
+**Mise à jour depuis la 1.0.** Sauvegardez vos données avec **? → Exporter les données**, fermez Patrimoine puis installez le nouveau paquet. La 1.1 reprend la base existante sans réimportation. Pour les versions antérieures à la 0.1.4, utilisez **? → Sauvegarder la base**.
 
 Si vous venez d’une version antérieure à la 0.1.3, la première ouverture recalcule les numéros dans l’ordre des dates. Pour les anciennes opérations d’un même jour, les entrées précèdent les sorties car ces versions ne mémorisaient pas l’ordre commun de saisie.
 
 Ouvrez le fichier avec l’installateur de Pop!_OS ou exécutez cette commande depuis le dossier du téléchargement.
 
 ```sh
-sudo apt install ./patrimoine_1.0_all.deb
+sudo apt install ./patrimoine_1.1_all.deb
 ```
 
 Le suffixe `all` désigne un paquet indépendant de l’architecture. APT installe les bibliothèques adaptées à votre machine. Si vous avez aussi téléchargé `SHA256SUMS`, vérifiez le paquet avec `sha256sum -c SHA256SUMS` avant l’installation.
@@ -110,6 +110,10 @@ Dans **Locations**, **Fiche** affiche les douze mois de l’année choisie. Util
 
 **Modifier** corrige la fiche entière, y compris le montant associé aux mois payés. Pour appliquer un nouveau tarif à partir d’une date précise ou changer de locataire ou de biens, terminez la location et créez-en une autre. Une correction des dates qui exclurait un mois déjà payé est refusée.
 
+### Supprimer une location
+
+Avec le profil du propriétaire, ouvrez **Loyers**, choisissez **Locations** ou **Historique**, puis **Fiche**. Cliquez sur **Supprimer la location** en bas à gauche, puis confirmez. La fiche et tous ses règlements sont définitivement effacés, même si le bien a déjà quitté le patrimoine. Les biens, les opérations et les autres locations restent intacts. Pour conserver les règlements, utilisez **Terminer**.
+
 ### Après une sortie immobilière
 
 Une sortie ne clôture aucun bail. **Biens** reprend le solde du journal, sorties futures comprises. Vérifiez le premier jour libre des biens sortis. Les fiches gardent leurs noms, leurs types et l’identifiant du lot. Le numéro de l’entrée suit le classement chronologique du journal.
@@ -144,7 +148,7 @@ Dans **Profils et groupes**, cliquez sur **Créer un groupe**, donnez-lui un nom
 
 Un membre peut appartenir à plusieurs groupes. Modifier ou supprimer le groupe conserve tous les profils et leurs fiches. Pour un bien commun, saisissez uniquement la part de chaque personne ou inscrivez le bien une fois chez un seul membre.
 
-Un profil peut être supprimé si ses historiques d’opérations et de locations sont vides et s’il n’appartient à aucun groupe. Une entrée soldée ou une location terminée bloque aussi sa suppression. Pour retirer un membre d’un groupe de deux, ajoutez un autre profil ou supprimez le groupe.
+Un profil peut être supprimé si ses historiques d’opérations et de locations sont vides et s’il n’appartient à aucun groupe. Une entrée soldée ou une location terminée compte encore. Vérifiez aussi les [fiches de l’historique](#supprimer-une-location). Pour retirer un membre d’un groupe de deux, ajoutez un autre profil ou supprimez le groupe.
 
 ## Devises et calculs
 

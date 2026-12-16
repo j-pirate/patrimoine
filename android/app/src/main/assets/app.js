@@ -444,7 +444,7 @@ actions.files = () =>
         S.demo ? "Quitter l’exemple" : "Découvrir un exemple",
         S.demo ? "Effacer les essais et revenir à vos données" : "Profils fictifs en mémoire",
     )}
-    ${row("help", "info", "Mode d’emploi", "Patrimoine pour Android · 1.0")}</div>`,
+    ${row("help", "info", "Mode d’emploi", "Patrimoine pour Android · 1.1")}</div>`,
     );
 actions.help = () =>
     sheet(
@@ -452,7 +452,7 @@ actions.help = () =>
         `<h3>Suivre vos biens</h3>
     <p>Créez un profil et vos devises. Dans Journal, ajoutez des entrées. Pour une sortie, choisissez un bien ou une devise et saisissez une valeur positive.</p>
     <p>Les numéros suivent les dates, puis l’ordre de saisie pour un même jour. Le numéraire est prélevé sur les entrées les plus anciennes. Les biens sont valorisés au prix d’achat.</p>
-    <h3>Suivre les loyers</h3><p>Choisissez les biens loués, puis touchez un mois pour le marquer payé. Le premier jour libre termine une location sans effacer sa fiche. Aucun loyer ne crée d’opération.</p>
+    <h3>Suivre les loyers</h3><p>Choisissez les biens loués, puis touchez un mois pour le marquer payé. Terminer conserve la fiche dans l’historique. Supprimer la location efface la fiche et ses règlements. Aucun loyer ne crée d’opération.</p>
     <h3>Changer d’appareil</h3><p>Sauvegardez la base, copiez le fichier .sqlite3 puis importez-le sur l’autre appareil. Les bases restent indépendantes. Pensez à exporter avant de désinstaller.</p>
     <p>Les montants des formulaires restent visibles pendant la saisie.</p>`,
         null,

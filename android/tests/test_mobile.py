@@ -108,6 +108,36 @@ class MobileTest(unittest.TestCase):
         self.assertEqual(journal, after["journal"])
         self.assertEqual(after["blocks"][0]["selected"], "2-4")
 
+    def test_last_lease_then_profile(self):
+        person = self.profile()
+        asset = self.send(
+            "entry",
+            kind="property",
+            name="AB",
+            country="France",
+            lots=[["Garage", 1]],
+            amount="10000",
+            code="USD",
+            day="2023-01-01",
+        )["id"]
+        lease = self.send(
+            "lease",
+            units=[[0, 1]],
+            tenant="Léa",
+            code="USD",
+            net="100",
+            tax="",
+            start="2024-01-01",
+            release="2024-02-01",
+        )["id"]
+        self.send("pay", key=lease, month="2024-01", paid=True, date="2024-01-06")
+        self.send("removeEntry", key=asset)
+        self.send("removeProfile", kind="person", key=person, ok=False)
+        self.assertEqual(self.send("removeLease", key=lease)["state"]["leases"], [])
+        state = self.send("removeProfile", kind="person", key=person)["state"]
+        self.assertIsNone(state["active"])
+        self.assertEqual(state["scopes"], [])
+
     def test_desktop_round_trip(self):
         self.profile("Avant")
         self.cash("03", "42")

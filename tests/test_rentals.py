@@ -11,7 +11,15 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from patrimoine.ledger import RENT_TABLES, SCHEMA_VERSION, TABLES, Ledger, summarize
-from patrimoine.rentals import choices, choose_serials, inventory, leases, save_lease, set_paid
+from patrimoine.rentals import (
+    choices,
+    choose_serials,
+    delete_lease,
+    inventory,
+    leases,
+    save_lease,
+    set_paid,
+)
 from patrimoine.spreadsheet import rental_workbook, workbook, write_ods
 from patrimoine.transfer import counts, read_backup, restore, revision
 
@@ -75,6 +83,61 @@ class Rentals(unittest.TestCase):
 
     def sell(self, count):
         self.book.save_outflow(self.a, self.key, "2026-01-02", lots=[("Garage", count)], amount="10000")
+
+    def test_delete_lease_only_removes_its_own_units_and_payments(self):
+        old = self.create(units=[self.garage, self.studio], release="2026-03-01")
+        old = set_paid(self.book, self.a, old, "2026-01", True, "2026-01-03")
+        current = self.create(start="2026-03-01")
+        current = set_paid(self.book, self.a, current, "2026-03", True)
+        before = journal_data(self.book)
+        delete_lease(self.book, self.a, old)
+        self.assertEqual(leases(self.book, self.group), [current])
+        self.assertEqual(journal_data(self.book), before)
+        self.assertEqual(counts(self.book)[-2:], (1, 1))
+        self.assertEqual(self.book.db.execute("SELECT COUNT(*) FROM lease_unit").fetchone()[0], 1)
+        self.assertEqual(self.garages().occupied[3], current)
+        self.assertEqual(len(workbook(self.book)["Locations"]), 1)
+        path = self.root / "apres.sqlite3"
+        self.book.backup(path)
+        with closing(read_backup(path)) as restored:
+            self.assertEqual(leases(restored), [current])
+
+    def test_delete_lease_refuses_wrong_owner_group_and_stale_record(self):
+        original = self.create()
+        for scope in (self.b, self.group, None):
+            with self.assertRaises(ValueError):
+                delete_lease(self.book, scope, original)
+        changed = set_paid(self.book, self.a, original, "2025-12", True)
+        with self.assertRaises(ValueError):
+            delete_lease(self.book, self.a, original)
+        self.assertEqual(leases(self.book), [changed])
+        delete_lease(self.book, self.a, changed)
+        with self.assertRaises(ValueError):
+            delete_lease(self.book, self.a, changed)
+        self.assertFalse(self.garages().occupied)
+        self.assertEqual(self.create().units, original.units)
+
+    def test_delete_preserves_retained_numbers_after_partial_sale(self):
+        lease = self.create()
+        self.sell(1)
+        self.assertEqual(list(self.garages().serials()), [1, 3])
+        delete_lease(self.book, self.a, lease)
+        self.assertEqual(list(self.garages().serials()), [1, 3])
+        self.assertFalse(self.garages().occupied)
+
+    def test_last_rental_can_be_removed_even_after_deleting_property(self):
+        person = self.book.save_scope("person", "Lou")
+        asset = self.book.save_asset(
+            person, "property", "2020-01-01", "100", "USD", name="AB", country="France", lots=[("Box", 1)]
+        )
+        unit = inventory(self.book.assets(person), [], "2020-01-02")[0].unit(1)
+        save_lease(self.book, person, [unit], "Léa", "2020-01-02", "20", release="2021-01-01")
+        self.book.delete_asset(person, asset)
+        with self.assertRaisesRegex(ValueError, "Loyers"):
+            self.book.delete_scope(person)
+        delete_lease(self.book, person, leases(self.book, person)[0])
+        self.book.delete_scope(person)
+        self.assertNotIn(person, self.book.scopes())
 
     def test_partial_sale_does_not_renumber_a_vacated_garage(self):
         old = self.create(release="2026-03-01")

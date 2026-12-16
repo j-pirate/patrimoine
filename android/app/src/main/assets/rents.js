@@ -230,7 +230,8 @@ function leaseSheet(l, selectedYear = null) {
             group()
                 ? ""
                 : btn("editLease", "Modifier la fiche", "edit", "ghost", l.id) +
-                  (!l.release ? btn("endLease", "Terminer la location", "", "white", l.id) : "")
+                  (!l.release ? btn("endLease", "Terminer la location", "", "white", l.id) : "") +
+                  btn("removeLease", "Supprimer la location", "trash", "danger", l.id)
         }`,
     );
     function show(y) {
@@ -247,6 +248,22 @@ function leaseSheet(l, selectedYear = null) {
         actions.pay = (month) => {
             if (!group()) payment(l, month, y);
             else notify("Choisissez le profil du propriétaire pour modifier les règlements.");
+        };
+        actions.removeLease = () => {
+            if (group()) return;
+            sheet(
+                "Supprimer la location ?",
+                `<strong>${h(l.tenant)} · ${dayText(l.start)}</strong><p>${h(unitsText(l))}</p>` +
+                    hint(
+                        "Cette fiche et tous ses règlements seront définitivement effacés. Les biens et les opérations du journal seront conservés.",
+                        true,
+                    ) +
+                    btn("close", "Annuler", "", "white"),
+                () => change("removeLease", { key: l.id }, "Location supprimée"),
+                "Supprimer",
+                () => leaseSheet(l, y),
+            );
+            $(".foot button").classList.add("danger");
         };
     }
     show(year);

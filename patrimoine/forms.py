@@ -68,7 +68,7 @@ class Dialog(QDialog):
         self.error = label("", 13, DANGER, wrap=True)
         self.error.hide()
         self.wrap.addWidget(self.error)
-        footer = row()
+        self.footer = footer = row()
         footer.addStretch()
         self.cancel = button("Annuler", self.reject)
         footer.addWidget(self.cancel)

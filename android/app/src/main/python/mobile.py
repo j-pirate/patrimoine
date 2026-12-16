@@ -13,6 +13,7 @@ from patrimoine.movements import available, cash_limit, movements, preview_cash,
 from patrimoine.rentals import (
     choices,
     choose_serials,
+    delete_lease,
     format_serials,
     inventory,
     leases,
@@ -200,6 +201,8 @@ class Mobile:
             book.delete_asset(scope, key)
         elif action == "removeExit":
             book.delete_outflow(scope, p["entry"], key)
+        elif action == "removeLease":
+            delete_lease(book, scope, find(leases(book, scope), key))
         elif action == "pay":
             lease = find(leases(book, scope), key)
             set_paid(book, scope, lease, p["month"], p["paid"], p.get("date") or None)

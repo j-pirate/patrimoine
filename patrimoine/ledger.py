@@ -409,9 +409,13 @@ class Ledger:
                 try:
                     self.db.execute("DELETE FROM person WHERE id=?", (scope.id,))
                 except sqlite3.IntegrityError:
+                    if self.db.execute("SELECT 1 FROM lease WHERE person=?", (scope.id,)).fetchone():
+                        raise ValueError(
+                            "Ce profil a encore des locations. Sélectionnez-le puis ouvrez Loyers, "
+                            "y compris l’historique. Dans chaque fiche, choisissez « Supprimer la location »."
+                        ) from None
                     raise ValueError(
-                        "Un profil lié à des opérations, à un groupe ou à un historique de locations "
-                        "ne peut pas être supprimé."
+                        "Ce profil a encore des opérations ou appartient à un groupe."
                     ) from None
 
     def currencies(self):
