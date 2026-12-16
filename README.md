@@ -1,4 +1,12 @@
-# Patrimoine · Paquets Linux
+# Patrimoine · Téléchargements
+
+## Android
+
+[Télécharger l’APK signé 1.0](https://github.com/j-pirate/patrimoine/releases/download/android-v1.0/Patrimoine-1.0.apk) · [SHA-256](android/v1.0/SHA256SUMS) · [Installation et transfert depuis Linux](https://github.com/j-pirate/patrimoine/blob/android-v1.0/android/README.md)
+
+Android 8.0 minimum avec WebView à jour. Pour importer vos profils, copiez la sauvegarde .sqlite3 sur le téléphone.
+
+## Linux
 
 [Télécharger Patrimoine 1.0 pour Pop!_OS 22.04](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.0/patrimoine_1.0_all.deb) · [SHA-256](v1.0/SHA256SUMS) · [Sources](https://github.com/j-pirate/patrimoine/tree/v1.0) · [Documentation](https://github.com/j-pirate/patrimoine/blob/main/README.md)
 
