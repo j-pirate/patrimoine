@@ -2,7 +2,9 @@
 
 Application de bureau en français pour suivre un patrimoine individuel ou familial sur **Pop!_OS 22.04 LTS x86_64**. Elle fonctionne hors ligne et enregistre les données sur cet ordinateur.
 
-## Installation de la version 1.0 du 16 décembre 2026
+**Android** · [Télécharger l’APK 1.0](https://github.com/j-pirate/patrimoine/releases/download/android-v1.0/Patrimoine-1.0.apk) · [Installer et transférer la base entre Linux et Android](https://github.com/j-pirate/patrimoine/blob/main/android/README.md)
+
+## Installation Linux de la version 1.0 du 16 décembre 2026
 
 [Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.0/patrimoine_1.0_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v1.0) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.0/SHA256SUMS)
 

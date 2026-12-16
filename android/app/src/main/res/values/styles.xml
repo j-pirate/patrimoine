@@ -1,0 +1,9 @@
+<resources>
+    <style name="Patrimoine" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#f4f7f8</item>
+        <item name="android:colorAccent">#087965</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#f4f7f8</item>
+        <item name="android:navigationBarColor">#123841</item>
+    </style>
+</resources>

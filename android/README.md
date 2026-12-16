@@ -1,0 +1,60 @@
+# Patrimoine pour Android · 1.0
+
+[Télécharger l’APK signé](https://github.com/j-pirate/patrimoine/releases/download/android-v1.0/Patrimoine-1.0.apk) · [SHA-256](https://github.com/j-pirate/patrimoine/releases/download/android-v1.0/SHA256SUMS) · [Version Linux](../README.md)
+
+## Installer
+
+Android 8.0 ou plus récent, avec Android System WebView à jour. L’APK universel couvre ARM 64 bits, ARM 32 bits et x86_64. Patrimoine fonctionne hors ligne, sans compte ni autorisation Internet.
+
+1. Téléchargez `Patrimoine-1.0.apk` sur le téléphone. Ouvrez-le depuis **Téléchargements** et touchez **Installer**.
+2. Si Android le demande, autorisez l’installation pour l’application qui ouvre le fichier. Vous pouvez retirer cette autorisation après l’installation.
+3. Créez un profil, importez votre base ou découvrez l’exemple. Les essais avec Alice et Bob disparaissent en quittant l’exemple.
+
+## Transférer ses données
+
+**L’import remplace tous les profils de l’appareil de destination.** Les deux bases sont indépendantes. Terminez vos saisies sur un appareil, sauvegardez et transférez la base avant de poursuivre sur l’autre. En cas de modifications des deux côtés, conservez les deux sauvegardes. Il n’y a pas de fusion automatique.
+
+| Sens | Étapes |
+| --- | --- |
+| Linux → Android | Dans Patrimoine sur Linux, ouvrez **? → Exporter les données**. Copiez le `.sqlite3` sur le téléphone, par exemple par USB dans **Téléchargements**. |
+| Sur le téléphone | Ouvrez **Importer une sauvegarde** au premier lancement ou via le dossier en haut à droite. Touchez le nom du `.sqlite3`, évitez l’icône d’aperçu. Vérifiez les nombres affichés puis touchez **Remplacer les données**. |
+| Android → Linux | Touchez le dossier puis **Sauvegarder la base**. Copiez le `.sqlite3` sur l’ordinateur et ouvrez **? → Importer une sauvegarde** dans Patrimoine 1.0. |
+| Annuler un import sur Android | Dans le dossier, ouvrez **Copies de sécurité** et sélectionnez la copie datée d’avant l’import. Vérifiez le récapitulatif avant de restaurer. |
+
+La sauvegarde `.sqlite3` comprend tous les profils, groupes, devises, taux, opérations et locations, avec dates, montants, descriptifs, quantités, biens et paiements. **Exporter le classeur** produit un `.ods` pour LibreOffice. **Exporter les loyers** limite le classeur aux locations du profil ou groupe actif. Seul le `.sqlite3` permet une restauration.
+
+**Confidentialité.** L’œil masque les montants à la consultation. Les formulaires et les fichiers exportés restent lisibles. Gardez les sauvegardes sur un support protégé. Désinstaller Patrimoine ou effacer son stockage supprime la base et les copies internes. Exportez d’abord une sauvegarde.
+
+## Utilisation
+
+<p>
+  <img src="docs/accueil.png" width="31%" alt="Patrimoine d’Alice et répartition en dollars">
+  <img src="docs/journal.png" width="31%" alt="Opérations d’Alice dans l’ordre des dates">
+  <img src="docs/loyers.png" width="31%" alt="Fiche de location et règlements de Camille">
+</p>
+
+- **Accueil** — Touchez le profil pour en changer et un diagramme pour filtrer le journal. Les valeurs suivent le coût d’achat. Les opérations futures déjà saisies comptent dans le solde.
+- **Profils** — Touchez un nom pour l’activer ou le modifier. Un groupe additionne les patrimoines de ses membres en lecture seule.
+- **Devises** — Indiquez la valeur en dollars de 1 unité. Changer le taux recalcule la valorisation en dollars et les pourcentages. Le journal conserve les montants d’origine. Un taux manquant empêche l’affichage d’un total incomplet.
+- **Journal** — Saisissez les entrées et sorties en valeurs positives. Touchez une ligne pour voir son solde ou ses origines, la modifier ou la supprimer. La numérotation suit les dates, puis l’ordre de saisie par profil. Recherchez `n° 2` ou `origine n° 2`.
+- **Sorties** — Le numéraire utilise les entrées les plus anciennes de la même devise. Pour un bien, choisissez le lot d’origine. La sortie respecte la quantité disponible. Pour un lot mixte, précisez le coût des biens retirés. En cas de vente, saisissez séparément la somme reçue.
+- **Loyers** — Sélectionnez un ou plusieurs biens, renseignez le locataire, les dates, le loyer HT et le montant de TVA. Touchez un mois pour enregistrer un règlement, sa date facultative ou décocher le paiement. Le premier jour libre termine le bail et conserve l’historique. Après une vente partielle, précisez les numéros conservés dans la liste des biens. Les loyers ne créent aucune opération dans le journal.
+
+## Construire et vérifier
+
+Depuis la racine du dépôt, avec un JDK 17 ou 21, le SDK Android 35, les Build Tools 35.0.0 et `ANDROID_HOME` configuré, exécutez les commandes suivantes. Le premier téléchargement des dépendances nécessite Internet.
+
+```sh
+cd android
+./gradlew :app:assembleDebug :app:lintRelease
+export PYTHONPATH=..:app/src/main/python
+python3 -m unittest discover -s tests -v
+```
+
+Le fichier `app/build/outputs/apk/debug/app-debug.apk` utilise un identifiant distinct et une base isolée. Les tests requièrent Python 3.10 ou plus récent. Le test tactile facultatif s’exécute avec `CHROMIUM=/usr/bin/chromium python3 tests/interface.py` après installation du module Python Playwright.
+
+Pour signer, fournissez `PATRIMOINE_KEYSTORE` (chemin absolu du magasin PKCS12, alias `patrimoine`) et `PATRIMOINE_PASSWORD` dans l’environnement, puis lancez `./gradlew :app:assembleRelease`. Gardez la clé et son mot de passe hors du dépôt. Une mise à jour nécessite la même signature et un `versionCode` supérieur.
+
+`MainActivity.java` héberge l’interface locale, le sélecteur de documents Android et le registre sur un fil dédié. `app/src/main/python/mobile.py` réutilise les modules Python de [Patrimoine](../patrimoine/) via [Chaquopy](https://chaquo.com/chaquopy/). `app/src/main/assets/` contient les écrans et le paysage issu de `patrimoine/art.py`.
+
+[Licence GNU GPL v3](../LICENSE).
