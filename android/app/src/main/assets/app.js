@@ -248,6 +248,7 @@ function render() {
     const views = { home, journal: journalView, rent: rentView, users: profiles, rates: rates };
     $("#main").innerHTML = html + (!S.active && !["users", "rates"].includes(page) ? welcome() : views[page]());
     if ($("#search")) setupSearch();
+    if ($("#history")) drawHistory(S.history);
 }
 const initials = (name) =>
     name
@@ -301,6 +302,7 @@ function home() {
                 : ""
         }
         ${group() ? "" : newActions()}
+        ${!hidden && S.history ? '<section id="history" class="card stack" aria-label="Évolution du patrimoine"></section>' : ""}
         ${
             !S.journal.length
                 ? `<div class="card stack tight"><h2>Première opération</h2>
@@ -444,7 +446,7 @@ actions.files = () =>
         S.demo ? "Quitter l’exemple" : "Découvrir un exemple",
         S.demo ? "Effacer les essais et revenir à vos données" : "Profils fictifs en mémoire",
     )}
-    ${row("help", "info", "Mode d’emploi", "Patrimoine pour Android · 1.1")}</div>`,
+    ${row("help", "info", "Mode d’emploi", "Patrimoine pour Android · 1.2")}</div>`,
     );
 actions.help = () =>
     sheet(
@@ -452,6 +454,7 @@ actions.help = () =>
         `<h3>Suivre vos biens</h3>
     <p>Créez un profil et vos devises. Dans Journal, ajoutez des entrées. Pour une sortie, choisissez un bien ou une devise et saisissez une valeur positive.</p>
     <p>Les numéros suivent les dates, puis l’ordre de saisie pour un même jour. Le numéraire est prélevé sur les entrées les plus anciennes. Les biens sont valorisés au prix d’achat.</p>
+    <h3>Évolution du patrimoine</h3><p>Dans Accueil, choisissez la durée et l’année de fin. Touchez un point ou un anneau pour voir la répartition à cette date, aux taux actuels.</p>
     <h3>Suivre les loyers</h3><p>Choisissez les biens loués, puis touchez un mois pour le marquer payé. Terminer conserve la fiche dans l’historique. Supprimer la location efface la fiche et ses règlements. Aucun loyer ne crée d’opération.</p>
     <h3>Changer d’appareil</h3><p>Sauvegardez la base, copiez le fichier .sqlite3 puis importez-le sur l’autre appareil. Les bases restent indépendantes. Pensez à exporter avant de désinstaller.</p>
     <p>Les montants des formulaires restent visibles pendant la saisie.</p>`,

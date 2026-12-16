@@ -161,3 +161,34 @@ input:read-only:not([type=date]):not([type=checkbox]) { background:var(--paper) 
 @media (min-width:395px) { .donut span { min-height:0 } }
 @media (max-width:380px) { .action { padding:10px 9px; gap:5px } }
 @media (hover:hover) { button.row:hover { background:#e9f7f2 } }
+
+/* Évolution du patrimoine */
+.intervals { display:flex; background:var(--paper); border-radius:14px; padding:3px }
+.intervals button { flex:1; text-align:center; font-size:.91rem; min-height:41px; color:var(--muted) }
+.intervals button[aria-pressed=true] { border-radius:11px; color:white; background:var(--green) }
+.calendar { margin:-8px 0 0; font-weight:650 }
+.calendar input { width:82px; height:42px; padding:7px; text-align:center; font-weight:650 }
+.evolution { display:flex; position:relative; isolation:isolate; height:155px; margin:4px 0 56px 44px }
+.evolution .tick { position:absolute; width:100%; border-bottom:1px dashed var(--line); color:var(--muted) }
+.tick span { position:absolute; right:100%; transform:translateY(-50%); white-space:nowrap; font-size:.68rem; padding-right:4px }
+.evolution .trend { position:absolute; width:100%; height:100%; overflow:visible }
+.sample { flex:1; position:relative; text-align:center; height:calc(100% + 50px); border-radius:8px;
+  color:var(--muted); font-size:.7rem; font-weight:500; touch-action:pan-y }
+.sample[aria-pressed=true] { color:var(--green); font-weight:750; background:#0b9a741a }
+.sample i { position:absolute; border:2px solid #07816d; border-radius:50%; width:9px; height:9px;
+  background:white; left:50%; transform:translate(-50%,50%) }
+.sample[aria-pressed=true] i { width:12px; height:12px; background:var(--green) }
+.sample span { position:absolute; width:100%; left:0; bottom:27px }
+.sample .track { top:0; bottom:50px; display:flex; align-items:flex-end; justify-content:center; color:#945611 }
+.sample svg { position:absolute; left:50%; transform:translateX(-50%); bottom:4px; width:85%; height:19px; max-width:19px }
+.snapshot { padding:13px; background:#f3f8f8; border-radius:14px; font-size:.85rem; font-variant-numeric:tabular-nums }
+.snapshot>.split { flex-wrap:wrap; gap:4px }
+.snapshot strong { font-size:1.04rem }
+.snapshot .composition { width:27%; max-width:86px; height:auto }
+.snapshot .flow { gap:16px }
+.snapshot i { display:inline-block; margin-right:6px; border-radius:50%; width:9px; height:9px }
+.snapshot b { flex:none }
+@media (min-width:500px) {
+  .evolution { height:195px }
+  .sample,.tick span { font-size:.8rem }
+}

@@ -27,7 +27,7 @@ def main():
         if not widget.grab().save(str(docs / (name + ".png"))):
             raise OSError(name)
 
-    window.resize(1200, 800)
+    window.resize(1200, 1165)
     window.show()
     QTest.mouseMove(window, QPoint(10, 10))
     capture(window, "accueil")
@@ -37,6 +37,12 @@ def main():
     QTest.mouseMove(menu, menu.actionGeometry(menu.actions()[1]).center(), 20)
     capture(menu, "profils")
     menu.close()
+
+    window.show_history()
+    window.history.set_span(5)
+    window.history.year.setValue(min(2026, window.history.today.year))
+    window.history.plot.select(3)
+    capture(window.history, "evolution")
 
     window.resize(1200, 900)
     window.select(alice, "rent")

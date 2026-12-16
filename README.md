@@ -2,20 +2,20 @@
 
 Application de bureau en français pour suivre un patrimoine individuel ou familial sur **Pop!_OS 22.04 LTS x86_64**. Elle fonctionne hors ligne et enregistre les données sur cet ordinateur.
 
-**Android** · [Télécharger l’APK 1.1](https://github.com/j-pirate/patrimoine/releases/download/android-v1.1/Patrimoine-1.1.apk) · [Installer et transférer la base entre Linux et Android](https://github.com/j-pirate/patrimoine/blob/main/android/README.md)
+**Android** · [Télécharger l’APK 1.2](https://github.com/j-pirate/patrimoine/releases/download/android-v1.2/Patrimoine-1.2.apk) · [Installer et transférer la base entre Linux et Android](https://github.com/j-pirate/patrimoine/blob/main/android/README.md)
 
-## Installation Linux de la version 1.1 du 16 décembre 2026
+## Installation Linux de la version 1.2 du 16 décembre 2026
 
-[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.1/patrimoine_1.1_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v1.1) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.1/SHA256SUMS)
+[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.2/patrimoine_1.2_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v1.2) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.2/SHA256SUMS)
 
-**Mise à jour depuis la 1.0.** Sauvegardez vos données avec **? → Exporter les données**, fermez Patrimoine puis installez le nouveau paquet. La 1.1 reprend la base existante sans réimportation. Pour les versions antérieures à la 0.1.4, utilisez **? → Sauvegarder la base**.
+**Mise à jour depuis la 1.0 ou la 1.1.** Sauvegardez vos données avec **? → Exporter les données**, fermez Patrimoine puis installez le nouveau paquet. La 1.2 reprend la base existante sans réimportation. Pour les versions antérieures à la 0.1.4, utilisez **? → Sauvegarder la base**.
 
 Si vous venez d’une version antérieure à la 0.1.3, la première ouverture recalcule les numéros dans l’ordre des dates. Pour les anciennes opérations d’un même jour, les entrées précèdent les sorties car ces versions ne mémorisaient pas l’ordre commun de saisie.
 
 Ouvrez le fichier avec l’installateur de Pop!_OS ou exécutez cette commande depuis le dossier du téléchargement.
 
 ```sh
-sudo apt install ./patrimoine_1.1_all.deb
+sudo apt install ./patrimoine_1.2_all.deb
 ```
 
 Le suffixe `all` désigne un paquet indépendant de l’architecture. APT installe les bibliothèques adaptées à votre machine. Si vous avez aussi téléchargé `SHA256SUMS`, vérifiez le paquet avec `sha256sum -c SHA256SUMS` avant l’installation.
@@ -34,6 +34,20 @@ Chaque base s’ouvre dans une seule fenêtre. Un deuxième lancement réactive 
 **Découvrir un exemple** ouvre des données fictives en mémoire, accessibles aussi par **?**. Sélectionnez Alice Martin pour essayer les sorties. Quitter l’exemple efface les essais et réaffiche vos données.
 
 ![Accueil d’un groupe fictif avec deux devises et trois catégories](docs/accueil.png)
+
+## Évolution du patrimoine
+
+Dans **Accueil**, cliquez sur **Évolution** ou descendez sous les trois catégories. La courbe apparaît dès la première opération du profil ou du groupe. L’œil permet de la masquer.
+
+- **1 an** affiche les 12 soldes de fin de mois de l’année en cours. Utilisez les flèches autour de l’année ou saisissez une année passée.
+- **5 ans** et **10 ans** affichent un point par 31 décembre, jusqu’à l’année choisie incluse.
+- Chaque anneau montre la répartition à cette date. Survolez un point ou un anneau pour voir le total et les pourcentages. Après un clic sur la courbe, les touches ← et → changent la sélection.
+
+![Évolution du groupe de 2022 à 2026 avec la répartition du 31 décembre 2025](docs/evolution.png)
+
+Dans l’exemple de la Famille Martin, la part de l’or passe de **10,1 % fin 2024** à **5,9 % fin 2025**. Les métaux et cryptomonnaies sont regroupés par nom, sans distinction de majuscules.
+
+Le calcul reprend les entrées et sorties jusqu’à chaque date, au coût d’achat et aux **taux de change actuels**. Corriger une opération ou modifier un taux recalcule la courbe. Un taux manquant interrompt la ligne aux dates concernées. Les pointillés prolongent le solde aux dates à venir avec les seules opérations déjà saisies. Les loyers restent indépendants.
 
 ## Entrées et Sorties
 

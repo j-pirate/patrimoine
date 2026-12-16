@@ -16,6 +16,7 @@ from PyQt5.QtWidgets import (
     QLabel,
     QMainWindow,
     QShortcut,
+    QToolTip,
     QWidget,
 )
 
@@ -33,6 +34,7 @@ from .forms import (
     entry,
     inform,
 )
+from .history_ui import HistoryCard
 from .ledger import TITLES, money, plain, summarize
 from .movements import available, movements
 from .rent_ui import RentPage
@@ -165,6 +167,7 @@ class MainWindow(QMainWindow):
         self.navigate(page or self.page)
 
     def toggle_mask(self):
+        QToolTip.hideText()
         self.hidden = not self.hidden
         self.redraw(keep_scroll=True)
 
@@ -300,6 +303,8 @@ class MainWindow(QMainWindow):
                 )
             )
         top.addStretch()
+        if self.page == "home" and self.items and not self.hidden:
+            top.addWidget(button("Évolution", self.show_history, "calendar", height=42))
         if self.page in ("wallet", "home", "rent"):
             if self.page == "rent" and self.scope:
                 top.addWidget(button("Exporter les loyers", lambda: self.rent_view.export(), "save",
@@ -366,7 +371,19 @@ class MainWindow(QMainWindow):
                 self.new_asset,
             )
 
+    def show_history(self):
+        self.view.ensureWidgetVisible(self.history)
+        self.history.plot.setFocus()
+
     def home(self):
+        self.overview()
+        self.history = None
+        if self.items and not self.hidden:
+            self.content.addSpacing(15)
+            self.history = HistoryCard(self)
+            self.content.addWidget(self.history)
+
+    def overview(self):
         summary = summarize(self.items, self.codes)
         self.content.addWidget(Banner(summary, self.codes, self.scope, self.hidden, self.tight))
         if self.items and not summary.by_kind:
@@ -936,6 +953,14 @@ class MainWindow(QMainWindow):
                 f"Patrimoine  ·  {__version__}",
                 "Sélectionnez un profil sur l’accueil. Cliquez sur un diagramme pour afficher ses actifs. "
                 "Les groupes combinent les montants en lecture seule.",
+            )
+        )
+        dlg.body.addLayout(
+            pair(
+                "Évolution du patrimoine",
+                "Dans Accueil, choisissez 1 an, 5 ans ou 10 ans et l’année de fin. "
+                "Les points indiquent les soldes de fin de mois ou d’année aux taux actuels. "
+                "Survolez un point pour voir sa répartition.",
             )
         )
         dlg.body.addLayout(

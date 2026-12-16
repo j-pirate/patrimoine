@@ -77,6 +77,43 @@ class Workflow(unittest.TestCase):
         if errors:
             raise errors[0]
 
+    def test_home_history_period_hover_keyboard_and_privacy(self):
+        w = self.window
+        self.assertIsNone(w.history)
+        w.toggle_demo()
+        self.app.processEvents()
+        click(find(w, "Évolution"))
+        card = w.history
+        plot = card.plot
+        self.assertEqual(len(plot.points), 12)
+        self.assertEqual(card.year.value(), card.today.year)
+        self.assertFalse(card.forward.isEnabled())
+        click(card.back)
+        self.assertEqual(card.year.value(), card.today.year - 1)
+        card.year.setValue(2025)
+        click(card.choices[5])
+        self.assertEqual(len(plot.points), 5)
+        self.assertEqual(plot.points[-1]["date"], "2025-12-31")
+        pos = plot.position(3).toPoint()
+        event = QMouseEvent(QEvent.MouseMove, pos, plot.mapToGlobal(pos), Qt.NoButton, Qt.NoButton, Qt.NoModifier)
+        with patch("patrimoine.history_ui.QToolTip.showText") as tip:
+            self.app.sendEvent(plot, event)
+            self.assertIn("31 déc. 2024", tip.call_args.args[1])
+            self.assertIn("Or", tip.call_args.args[1])
+            self.assertIn("%", tip.call_args.args[1])
+        self.assertEqual(card.breakdown.point["total"], 133500)
+        QTest.keyClick(plot, Qt.Key_Right)
+        self.assertEqual(card.breakdown.point["total"], 229500)
+        click(card.choices[10])
+        self.assertEqual(len(plot.points), 10)
+        w.toggle_mask()
+        self.app.processEvents()
+        self.assertIsNone(w.history)
+        w.toggle_mask()
+        w.select(next(s for s in w.options if s.name == "Alice Martin"))
+        w.history.year.setValue(2025)
+        self.assertEqual(w.history.plot.points[-1]["total"], 178500)
+
     def test_second_launch_activates_same_base_and_releases_lock_on_close(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "base.sqlite3"

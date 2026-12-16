@@ -1,14 +1,14 @@
-# Patrimoine pour Android · 1.1
+# Patrimoine pour Android · 1.2
 
-[Télécharger l’APK signé](https://github.com/j-pirate/patrimoine/releases/download/android-v1.1/Patrimoine-1.1.apk) · [SHA-256](https://github.com/j-pirate/patrimoine/releases/download/android-v1.1/SHA256SUMS) · [Version Linux](../README.md)
+[Télécharger l’APK signé](https://github.com/j-pirate/patrimoine/releases/download/android-v1.2/Patrimoine-1.2.apk) · [SHA-256](https://github.com/j-pirate/patrimoine/releases/download/android-v1.2/SHA256SUMS) · [Version Linux](../README.md)
 
 ## Installer
 
 Android 8.0 ou plus récent, avec Android System WebView à jour. L’APK universel couvre ARM 64 bits, ARM 32 bits et x86_64. Patrimoine fonctionne hors ligne, sans compte ni autorisation Internet.
 
-**Mise à jour depuis la 1.0.** Faites une sauvegarde via le dossier en haut à droite puis installez l’APK 1.1 par-dessus la 1.0. Conservez l’application installée pour garder vos données.
+**Mise à jour depuis la 1.0 ou la 1.1.** Faites une sauvegarde via le dossier en haut à droite puis installez l’APK 1.2 sans désinstaller Patrimoine. La base est reprise automatiquement.
 
-1. Téléchargez `Patrimoine-1.1.apk` sur le téléphone. Ouvrez-le depuis **Téléchargements** et touchez **Installer**.
+1. Téléchargez `Patrimoine-1.2.apk` sur le téléphone. Ouvrez-le depuis **Téléchargements** et touchez **Installer**.
 2. Si Android le demande, autorisez l’installation pour l’application qui ouvre le fichier. Vous pouvez retirer cette autorisation après l’installation.
 3. Créez un profil, importez votre base ou découvrez l’exemple. Les essais avec Alice et Bob disparaissent en quittant l’exemple.
 
@@ -41,6 +41,16 @@ La sauvegarde `.sqlite3` comprend tous les profils, groupes, devises, taux, opé
 - **Journal** — Saisissez les entrées et sorties en valeurs positives. Touchez une ligne pour voir son solde ou ses origines, la modifier ou la supprimer. La numérotation suit les dates, puis l’ordre de saisie par profil. Recherchez `n° 2` ou `origine n° 2`.
 - **Sorties** — Le numéraire utilise les entrées les plus anciennes de la même devise. Pour un bien, choisissez le lot d’origine. La sortie respecte la quantité disponible. Pour un lot mixte, précisez le coût des biens retirés. En cas de vente, saisissez séparément la somme reçue.
 - **Loyers** — Sélectionnez un ou plusieurs biens, renseignez le locataire, les dates, le loyer HT et le montant de TVA. Touchez un mois pour enregistrer un règlement, sa date facultative ou décocher le paiement. Le premier jour libre termine le bail et conserve l’historique. Après une vente partielle, précisez les numéros conservés dans la liste des biens. Les loyers ne créent aucune opération dans le journal.
+
+### Évolution du patrimoine
+
+Dans **Accueil**, descendez jusqu’à **Évolution du patrimoine**. Le graphique apparaît dès la première opération du profil ou du groupe. L’œil le masque avec les montants.
+
+**1 an** montre les 12 fins de mois de l’année en cours. **5 ans** et **10 ans** montrent les fins d’année. Changez l’année de fin avec les flèches ou saisissez-la. Touchez une colonne ou son anneau pour lire le total et les pourcentages à cette date. Les métaux et cryptomonnaies sont regroupés par nom.
+
+La courbe reprend le journal au coût d’achat et aux **taux actuels**. Un taux manquant interrompt la ligne aux dates concernées. Les pointillés indiquent les dates à venir selon les opérations déjà saisies.
+
+<img src="docs/evolution.png" width="360" alt="Courbe sur cinq ans et détail du 31 décembre 2025">
 
 ### Supprimer une location ou un profil
 

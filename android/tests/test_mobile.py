@@ -35,6 +35,21 @@ class MobileTest(unittest.TestCase):
             "id"
         ]
 
+    def test_history_is_limited_to_the_selected_profile_or_group(self):
+        self.assertIsNone(self.send("state")["state"]["history"])
+        family = self.send("demo")["state"]
+        self.assertEqual(family["history"]["year"], int(family["today"][:4]))
+        self.assertEqual(len(family["history"]["points"]), 12)
+        data = self.send("history", year=2025, span=5)
+        self.assertEqual(data["range"], "2021 – 2025")
+        self.assertEqual(data["points"][-1]["usd"], "229 500,00 $")
+        self.assertEqual(self.send("state")["state"], family)
+        self.send("select", kind="person", key=1)
+        data = self.send("history", year=2025, span=10)
+        self.assertEqual(len(data["points"]), 10)
+        self.assertEqual(data["points"][-1]["usd"], "178 500,00 $")
+        self.send("history", year=2025, span=2, ok=False)
+
     def test_fifo_numbers_and_correction(self):
         self.profile()
         first = self.cash("02", "150", name="Épargne")

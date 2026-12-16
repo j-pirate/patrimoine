@@ -44,7 +44,8 @@ public final class MainActivity extends Activity {
     private static final String FILE_ERROR = "Échec du transfert. Vérifiez le fichier et l’espace disponible.";
     private static final String ODS = "application/vnd.oasis.opendocument.spreadsheet";
     private static final Set<String> ASSETS = new java.util.HashSet<>(java.util.Arrays.asList(
-            BASE + "index.html", BASE + "style.css", BASE + "app.js", BASE + "journal.js", BASE + "rents.js", BASE + "lac.png"));
+            BASE + "index.html", BASE + "style.css", BASE + "app.js", BASE + "history.js",
+            BASE + "journal.js", BASE + "rents.js", BASE + "lac.png"));
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private WebView web;
     private PyObject service;

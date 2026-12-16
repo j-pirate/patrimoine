@@ -8,6 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from patrimoine.example import example
+from patrimoine.history import timeline
 from patrimoine.ledger import Ledger, money, number, percentage, summarize, valid_day
 from patrimoine.movements import available, cash_limit, movements, preview_cash, remaining
 from patrimoine.rentals import (
@@ -108,6 +109,7 @@ class Mobile:
             active=asdict(scope) if scope else None,
             currencies=currencies,
             summary=summary_data(items, currencies),
+            history=timeline(items, currencies, today=date.fromisoformat(today)) if items else None,
             journal=list(journal(items)),
             leases=[
                 dict(asdict(r), total=r.total, state=r.state(today), last=r.last_month) for r in records
@@ -248,6 +250,9 @@ class Mobile:
         return dict(before=counts(self.book), after=counts(self.staged))
 
     def dispatch(self, action, p):
+        if action == "history":
+            scope = self.book.remembered()
+            return timeline(self.book.assets(scope), self.book.currencies(), p["year"], p["span"])
         if action == "limit":
             return self.limit(self.book.remembered(), p)
         if action == "safety":

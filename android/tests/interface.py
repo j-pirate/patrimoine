@@ -60,12 +60,49 @@ def verify(page, phone, backup):
     """)
     page.goto(ORIGIN + "index.html")
     touch("demo")
+    samples = page.locator("#history .sample")
+    assert samples.count() == 12
+    assert page.locator(".calendar input").input_value() == page.evaluate("S.today.slice(0,4)")
+    touch("shiftYear", -1)
+    assert page.evaluate("S.history.year === Number(S.today.slice(0,4)) - 1")
+    page.locator(".calendar input").fill("2025")
+    page.locator(".calendar input").press("Enter")
+    idle()
+    touch("period", 5)
+    assert samples.count() == 5
+    samples.nth(3).tap()
+    detail = page.locator(".snapshot").inner_text()
+    assert "31 déc. 2024" in detail and "Or" in detail and "%" in detail
+    assert "Bitcoin" in detail and "Immobilier" in detail
+    assert page.locator(".sample .composition").count() == 5
+    touch("period", 10)
+    assert samples.count() == 10
+    for width in (320, 412, 700):
+        page.set_viewport_size(dict(width=width, height=800))
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        # Le centre de chaque bouton doit rester sur la ligne quelle que soit la largeur.
+        assert page.evaluate("""() => {
+            const chart = document.querySelector(".trend").getBoundingClientRect();
+            return [...document.querySelectorAll(".sample i")].every((dot, i) => {
+                const r = dot.getBoundingClientRect();
+                const expected = chart.bottom - chart.height * S.history.points[i].position;
+                return Math.abs((r.top + r.bottom) / 2 - expected) < 1;
+            });
+        }""")
+    page.set_viewport_size(dict(width=360, height=800))
+    touch("hide")
+    assert not page.locator("#history").count()
+    touch("hide")
+    assert samples.count() == 10
     touch("nav", "rent")
     touch("lease", "1")
     assert not page.locator('[data-act="removeLease"]').count()
     touch("close")
     touch("switch")
     touch("choose", "person/1")
+    touch("nav", "home")
+    assert samples.count() == 12
+    assert "Bitcoin" not in page.locator(".snapshot").inner_text()
     touch("nav", "rent")
     touch("lease", "2")
     assert page.locator(".month").count() == 12
