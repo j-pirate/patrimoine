@@ -2,20 +2,20 @@
 
 Application de bureau en français pour suivre un patrimoine individuel ou familial sur **Pop!_OS 22.04 LTS x86_64**. Elle fonctionne hors ligne et enregistre les données sur cet ordinateur.
 
-**Android** · [Télécharger l’APK 1.2](https://github.com/j-pirate/patrimoine/releases/download/android-v1.2/Patrimoine-1.2.apk) · [Installer et transférer la base entre Linux et Android](https://github.com/j-pirate/patrimoine/blob/main/android/README.md)
+**Android** · [Télécharger l’APK 1.3](https://github.com/j-pirate/patrimoine/releases/download/android-v1.3/Patrimoine-1.3.apk) · [Installer et transférer la base entre Linux et Android](https://github.com/j-pirate/patrimoine/blob/main/android/README.md)
 
-## Installation Linux de la version 1.2 du 16 décembre 2026
+## Installation Linux de la version 1.3 du 19 décembre 2026
 
-[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.2/patrimoine_1.2_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v1.2) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.2/SHA256SUMS)
+[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.3/patrimoine_1.3_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v1.3) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.3/SHA256SUMS)
 
-**Mise à jour depuis la 1.0 ou la 1.1.** Sauvegardez vos données avec **? → Exporter les données**, fermez Patrimoine puis installez le nouveau paquet. La 1.2 reprend la base existante sans réimportation. Pour les versions antérieures à la 0.1.4, utilisez **? → Sauvegarder la base**.
+**Mise à jour depuis une version 1.x.** Sauvegardez vos données avec **? → Exporter les données**, fermez Patrimoine puis installez le nouveau paquet. La 1.3 reprend la base existante sans réimportation. Pour les versions antérieures à la 0.1.4, utilisez **? → Sauvegarder la base**.
 
 Si vous venez d’une version antérieure à la 0.1.3, la première ouverture recalcule les numéros dans l’ordre des dates. Pour les anciennes opérations d’un même jour, les entrées précèdent les sorties car ces versions ne mémorisaient pas l’ordre commun de saisie.
 
 Ouvrez le fichier avec l’installateur de Pop!_OS ou exécutez cette commande depuis le dossier du téléchargement.
 
 ```sh
-sudo apt install ./patrimoine_1.2_all.deb
+sudo apt install ./patrimoine_1.3_all.deb
 ```
 
 Le suffixe `all` désigne un paquet indépendant de l’architecture. APT installe les bibliothèques adaptées à votre machine. Si vous avez aussi téléchargé `SHA256SUMS`, vérifiez le paquet avec `sha256sum -c SHA256SUMS` avant l’installation.
@@ -37,7 +37,7 @@ Chaque base s’ouvre dans une seule fenêtre. Un deuxième lancement réactive 
 
 ## Évolution du patrimoine
 
-Dans **Accueil**, cliquez sur **Évolution** ou descendez sous les trois catégories. La courbe apparaît dès la première opération du profil ou du groupe. L’œil permet de la masquer.
+Dans **Accueil**, cliquez sur **Évolution** ou descendez sous les lieux de stockage. La courbe apparaît dès la première opération du profil ou du groupe. L’œil permet de la masquer.
 
 - **1 an** affiche les 12 soldes de fin de mois de l’année en cours. Utilisez les flèches autour de l’année ou saisissez une année passée.
 - **5 ans** et **10 ans** affichent un point par 31 décembre, jusqu’à l’année choisie incluse.
@@ -55,30 +55,29 @@ Chaque profil a **une suite chronologique unique** pour les entrées et les sort
 
 Si A du 03/02/2026 est seule, elle porte le n° 1. En ajoutant B du 02/02/2026, B prend le n° 1 et A passe au n° 2. Une suppression ou une correction de date recalcule aussi les numéros. Les liens entre les opérations utilisent des identifiants internes stables.
 
-Le journal s’ouvre en **Date croissante**. Au-delà de 24 opérations, utilisez les flèches ou saisissez un numéro de page. Le tri, les filtres et la recherche s’appliquent à tout le journal et conservent les numéros. La recherche `n° 2` retrouve l’opération n° 2 et `origine n° 2` les sorties qui utilisent cette entrée.
+Le journal s’ouvre en **Date croissante**. Au-delà de 24 opérations, utilisez les flèches ou saisissez un numéro de page. Recherchez un lieu par son nom, une opération avec `n° 2` ou les sorties d’un lot de métaux, de cryptos ou d’immobilier avec `origine n° 2`.
 
-Dans l’exemple d’Alice, **Or** du 18 juin 2024 porte le n° 2. **Épargne** du 2 novembre 2025 porte le n° 4. La sortie **Vacances** n° 6 prélève 500 € sur le n° 4 et laisse 14 500 €.
+Dans l’exemple d’Alice, **Or** du 18 juin 2024 porte le n° 2. **Épargne** du 2 novembre 2025 porte le n° 4. Après **Vacances**, une sortie de 500 €, le récapitulatif indique 14 500 € à la Banque HSBC.
 
 ![Journal d’Alice dans l’ordre chronologique](docs/mouvements.png)
 
-**Nouvelle entrée** enregistre un achat ou une somme reçue. **Nouvelle sortie** permet de choisir une devise ou un bien. Le bouton **Sortir** présélectionne la devise pour le numéraire ou le lot pour les autres actifs. Saisissez une date et une valeur positive. Le journal affiche la déduction en rouge avec un signe moins.
+**Nouvelle entrée** enregistre un achat ou une somme reçue. **Nouvelle sortie** permet de choisir la devise et le lieu pour le numéraire ou le lot pour les autres actifs. **Sortir** présélectionne ces choix depuis une entrée. Saisissez une date et une valeur positive. Les sorties apparaissent en rouge avec un signe moins.
 
 ### Numéraire
 
 Le champ **Nom ou descriptif** est facultatif pour les entrées et les sorties. La recherche retrouve ces libellés, par exemple « Salaire » ou « Courses ».
 
-Chaque dépense utilise d’abord l’entrée la plus ancienne du même profil dans la même devise. À date égale, l’ordre de création départage les entrées. Le tri du journal ne change jamais ce calcul.
+Une dépense utilise les entrées les plus anciennes du profil dans la devise et le lieu choisis. Le journal affiche chaque entrée et sortie avec son montant d’origine. Le solde disponible se consulte par lieu dans **Accueil**.
 
-| Opération | Reste sur le n° 1 | Reste sur le n° 3 |
-| --- | ---: | ---: |
-| N° 1 · Entrée de 150 $ | 150 $ | — |
-| N° 2 · Sortie de 50 $ | 100 $ | — |
-| N° 3 · Entrée de 200 $ | 100 $ | 200 $ |
-| N° 4 · Sortie de 101 $ | 0 $ | 199 $ |
+### Lieux de stockage
 
-L’aperçu indique les 100 $ pris sur le n° 1 et le dollar pris sur le n° 3. La sortie reste sur [une seule ligne du journal](docs/soldes.png). Cliquez sur **Origine** ou **Origines** pour revoir le détail.
+Depuis **Accueil → Lieux de stockage → Gérer les lieux**, ajoutez, renommez ou supprimez un lieu. Vous pouvez aussi en créer un avec **+** dans le formulaire d’entrée. Le champ **Lieu de stockage (facultatif)** concerne le numéraire, les métaux et les cryptos. Les anciennes écritures sont classées sous **Sans lieu**.
 
-![Aperçu de la répartition d’une sortie de 101 dollars](docs/numeraire.png)
+![Récapitulatif des soldes et quantités par lieu](docs/stockage.png)
+
+Le récapitulatif affiche les soldes du profil ou du groupe dans les devises d’origine, avec les quantités et les coûts d’achat des métaux et cryptos. Les profils partagent la liste des lieux. La suppression est réservée aux lieux inutilisés.
+
+Pour corriger le lieu d’une entrée, utilisez son crayon. Ses sorties associées suivent le même lieu. Si une sortie de numéraire utilise plusieurs entrées, déplacez le solde en enregistrant une sortie au lieu de départ puis une entrée du même montant au lieu d’arrivée.
 
 ### Autres actifs
 
@@ -91,7 +90,7 @@ L’aperçu indique les 100 $ pris sur le n° 1 et le dollar pris sur le n° 3. 
 
 ![Sortie d’un garage parmi les deux encore disponibles](docs/sortie.png)
 
-**Corrections.** Modifiez ou supprimez une sortie pour recalculer les soldes. Pour changer de devise ou de lot, supprimez la sortie puis recréez-la. Une entrée utilisée par une sortie est protégée contre la suppression. Vous pouvez ajuster sa date, son prix et ses quantités si le solde reste suffisant, et corriger librement son descriptif de numéraire.
+**Corrections.** Modifiez ou supprimez une sortie pour recalculer les soldes. Pour changer la devise, le lieu ou le lot d’une sortie, supprimez-la puis recréez-la. Une entrée utilisée par une sortie est protégée contre la suppression. Vous pouvez modifier sa date, son prix et ses quantités si elle couvre les sorties.
 
 Une sortie retire une valeur du patrimoine. Pour enregistrer une vente, ajoutez séparément le montant encaissé en numéraire.
 
@@ -183,10 +182,10 @@ Appuyez sur **F1** ou cliquez sur **?**, puis sur **Exporter les données**. Cho
 
 | Fichier | Utilisation |
 | --- | --- |
-| `.sqlite3` | **À conserver pour tout restaurer.** Patrimoine rouvre la copie, contrôle son intégrité et compare les champs des treize tables à la base d’origine. |
+| `.sqlite3` | **À conserver pour tout restaurer.** Patrimoine compare les tables et contrôle l’intégrité de la copie. |
 | `.ods` | Consultation dans LibreOffice Calc. Décochez l’option pour créer uniquement la sauvegarde. |
 
-La sauvegarde inclut **tous les profils**, même vides, les groupes et leurs membres, les devises et taux, les entrées et sorties avec leurs dates, descriptifs, montants exacts, quantités, unités, pays et types de biens. Elle inclut aussi les locations en cours, futures et terminées, les biens associés, les numéros conservés, les locataires, les loyers HT, la TVA, les mois réglés et les dates de paiement. Elle conserve les liens, les identifiants, les compteurs, l’ordre de saisie et la dernière sélection. Les numéros chronologiques, soldes et répartitions des retraits sont recalculés à partir de ces données.
+La sauvegarde inclut **tous les profils**, les groupes, les devises, les taux, les lieux de stockage et les entrées et sorties avec leurs dates, descriptifs, montants, quantités, unités, pays et types de biens. Elle conserve aussi les locations et leurs règlements, les liens, les identifiants, les compteurs, l’ordre de saisie et la dernière sélection.
 
 **Confidentialité.** Les filtres et le bouton œil ne limitent pas l’export. La base et les exports contiennent les montants et les noms des locataires en clair. Gardez une copie du `.sqlite3` sur un support protégé. En mode exemple, l’export contient uniquement les données fictives.
 
@@ -194,7 +193,8 @@ La sauvegarde inclut **tous les profils**, même vides, les groupes et leurs mem
 
 ### Lire le tableur
 
-- **Journal** contient une ligne par opération, avec son numéro et son montant signé. **Soldes** indique le reste par entrée. **Origines** détaille les prélèvements. Ainsi, une sortie de 101 $ figure une fois dans le journal et peut avoir deux origines de 100 $ et 1 $.
+- **Journal** contient une ligne par opération avec le numéro, la date, le montant signé et le lieu de stockage. **Soldes** et **Origines** détaillent les lots de métaux, de cryptos et d’immobilier.
+- **Lieux de stockage** liste les lieux créés, même inutilisés. **Patrimoine par lieu** indique les valeurs et quantités par profil et par groupe.
 - **Immobilier** détaille les types et numéros de biens conservés. Pour distinguer deux lots de même nom, utilisez la colonne **Identifiant du lot** commune à **Immobilier** et **Biens loués**. **Totaux** récapitule les soldes par devise et les conversions par profil et par groupe. Additionner les groupes à leurs membres compterait les mêmes biens deux fois.
 - **Profils**, **Groupes** et **Devises** recensent les personnes, les appartenances et les taux. Les valeurs dépassant la précision de Calc sont écrites en texte pour conserver tous les chiffres.
 - Les trois onglets du [suivi des loyers](#exporter-les-loyers) couvrent ici tous les profils.
@@ -205,7 +205,7 @@ Les modifications du tableur restent dans celui-ci. Si sa création échoue apr�
 
 1. Quittez l’exemple et fermez toute ancienne version de Patrimoine. Dans **? → Importer une sauvegarde**, sélectionnez le fichier `.sqlite3` créé par Patrimoine, y compris avec une version antérieure depuis la 0.1.0.
 2. Après vérification du fichier, [comparez les deux récapitulatifs](docs/import.png). **Annuler** conserve l’état actuel.
-3. Si vous cliquez sur **Remplacer les données**, Patrimoine crée une copie de sécurité, remplace toute la base sans fusion, y compris les devises, les taux et les locations, puis revient à l’accueil. Le fichier importé reste intact. En cas d’échec, les données actuelles sont conservées.
+3. **Remplacer les données** crée une copie de sécurité et restaure toute la base, y compris les lieux de stockage. Importer une sauvegarde de la 1.2 ou d’une version antérieure classe ses entrées sous **Sans lieu**.
 
 Importer une sauvegarde antérieure à la 0.1.5 remplace aussi les locations actuelles par un historique vide.
 
@@ -248,6 +248,7 @@ Les tests utilisent une base temporaire et le mode Qt hors écran. La constructi
 | `patrimoine/transfer.py` | Validation, compatibilité et restauration des sauvegardes |
 | `patrimoine/spreadsheet.py` | Création du tableur OpenDocument |
 | `patrimoine/movements.py` | Rapprochement des sorties, soldes et tri du journal |
+| `patrimoine/storage.py` | Montants et quantités par lieu de stockage |
 | `patrimoine/window.py`, `forms.py` | Pages, navigation et saisie |
 | `patrimoine/widgets.py`, `art.py` | Composants Qt, diagrammes, icônes et paysage |
 | `patrimoine/example.py` | Données fictives en mémoire |

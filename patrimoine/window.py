@@ -30,6 +30,7 @@ from .forms import (
     Dialog,
     OutflowForm,
     ScopeForm,
+    StorageForm,
     confirm,
     entry,
     inform,
@@ -39,6 +40,7 @@ from .ledger import TITLES, money, plain, summarize
 from .movements import available, movements
 from .rent_ui import RentPage
 from .spreadsheet import write_ods
+from .storage import stored_assets
 from .transfer import counts, read_backup, restore, revision
 from .widgets import (
     DANGER,
@@ -75,21 +77,26 @@ REFERENCE = re.compile(r"(?:(entrée|sortie|origines?)\s+)?n[°º]\s*([0-9]+)")
 
 def asset_info(item, hidden=False):
     if item["kind"] == "cash":
-        if item["name"]:
-            return item["name"], f"{item['currency_name']}  ·  Numéraire"
-        return item["currency_name"], TITLES["cash"]
-    if item["kind"] == "metal":
+        name = item["name"] or item["currency_name"]
+        details = f"{item['currency_name']}  ·  Numéraire" if item["name"] else TITLES["cash"]
+    elif item["kind"] == "metal":
+        name = item["name"]
         amount = MASK if hidden else plain(item["quantity"])
         suffix = "s" if item["unit"] == "unité" and item["quantity"] > 1 else ""
-        return item["name"], f"{amount} {item['unit']}{suffix}"
-    types = "  ·  ".join(f"{n} × {t}" for t, n in item["lots"])
-    return item["name"], f"{types}  ·  {item['country']}"
+        details = f"{amount} {item['unit']}{suffix}"
+    else:
+        types = "  ·  ".join(f"{n} × {t}" for t, n in item["lots"])
+        return item["name"], f"{types}  ·  {item['country']}"
+    if item["storage_name"]:
+        details += "  ·  " + item["storage_name"]
+    return name, details
 
 
 def count_text(book):
     values = counts(book)
-    words = ("profil", "groupe", "entrée", "sortie", "devise", "location", "règlement")
+    words = ("profil", "groupe", "entrée", "sortie", "devise", "location", "règlement", "lieu")
     labels = [f"{n} {word}{'s' if n > 1 else ''}" for n, word in zip(values, words, strict=True)]
+    labels[-1] = f"{values[-1]} lieu{'x' if values[-1] > 1 else ''} de stockage"
     return "  ·  ".join(labels[:5]) + "\n" + "  ·  ".join(labels[5:])
 
 
@@ -377,11 +384,78 @@ class MainWindow(QMainWindow):
 
     def home(self):
         self.overview()
+        if self.scope:
+            self.home_storage()
         self.history = None
         if self.items and not self.hidden:
             self.content.addSpacing(15)
             self.history = HistoryCard(self)
             self.content.addWidget(self.history)
+
+    def home_storage(self):
+        places = stored_assets(self.items)
+        if self.group and not places:
+            return
+        frame = card()
+        frame.setAccessibleName("Lieux de stockage")
+        box = layout(frame, 12, (18, 12, 18, 15))
+        top = row()
+        top.addWidget(label("Lieux de stockage", 17, bold=True), 1)
+        if not self.group:
+            top.addWidget(button("Gérer les lieux", self.manage_storage, height=34))
+        box.addLayout(top)
+        if not places:
+            box.addWidget(label("Ajoutez un lieu à une entrée de numéraire, de métal ou de crypto.", 13, MUTED, wrap=True))
+        for place in places:
+            box.addWidget(line())
+            box.addWidget(label(place["name"], 15, bold=True, wrap=True))
+            for asset in place["assets"]:
+                info = f"{asset['name']}  ·  {asset['code']}"
+                if asset["unit"]:
+                    quantity = MASK if self.hidden else plain(asset["quantity"])
+                    info += f"  ·  {quantity} {asset['unit']}"
+                bar = row()
+                bar.addWidget(label(info, 13, MUTED, wrap=True), 1)
+                value = MASK if self.hidden else money(asset["amount"], self.codes[asset["code"]]["symbol"])
+                bar.addWidget(label(value, 14, TEAL, True, True), 0, Qt.AlignRight)
+                box.addLayout(bar)
+        self.content.addSpacing(15)
+        self.content.addWidget(frame)
+
+    def manage_storage(self):
+        if not self.current_view():
+            return
+        dlg = Dialog(self, "Lieux de stockage", "Fermer", width=515)
+        dlg.cancel.hide()
+        dlg.body.addWidget(button("Ajouter un lieu", lambda: edit(), "plus", "primary"))
+        panel = QWidget()
+        places = layout(panel, 9)
+        dlg.body.addWidget(panel)
+
+        def display():
+            while places.count():
+                widget = places.takeAt(0).widget()
+                widget.hide()
+                widget.deleteLater()
+            for key, name in self.book.storage_places().items():
+                block = card()
+                bar = row(block, 8, (12, 8, 8, 8))
+                bar.addWidget(label(name, 14, bold=True, wrap=True), 1)
+                action_icons(bar, lambda k=key: edit(k), lambda k=key, n=name: remove(k, n))
+                places.addWidget(block)
+            dlg.fit()
+
+        def edit(key=None):
+            if StorageForm(dlg, self.book, key).exec_():
+                display()
+
+        def remove(key, name):
+            if confirm(dlg, "Supprimer le lieu de stockage ?", name, "Supprimer", lambda: self.book.delete_storage(key)):
+                display()
+
+        display()
+        dlg.exec_()
+        self.redraw(keep_scroll=True)
 
     def overview(self):
         summary = summarize(self.items, self.codes)
@@ -446,7 +520,7 @@ class MainWindow(QMainWindow):
             self.no_items()
             return
         controls = row(gap=9)
-        self.search = entry("Rechercher un actif, un profil ou un n°", self.term)
+        self.search = entry("Rechercher un actif, un lieu ou un n°", self.term)
         self.search.setAccessibleName("Rechercher dans les mouvements")
         self.search.addAction(icon("search", MUTED, 18), self.search.LeadingPosition)
         self.search.textChanged.connect(self.filter_items)
@@ -573,23 +647,12 @@ class MainWindow(QMainWindow):
         if self.group:
             detail = f"{detail}  ·  {item['owner']}"
         identity = pair(name, detail)
-        parts = item.get("allocations", ())
-        if debit:
-            numbers = [n for _, n, _ in parts] or [source["number"]]
-            if len(numbers) == 1:
-                caption = f"Depuis l’entrée n° {numbers[0]}"
-            elif len(numbers) == 2:
-                caption = f"Depuis les entrées n° {numbers[0]} et n° {numbers[1]}"
-            else:
-                caption = f"Depuis {len(numbers)} entrées"
-            identity.addWidget(label(caption, 12, MUTED, wrap=True))
-            background.setProperty("origins", numbers)
-        if not debit and item["outflows"]:
+        if debit and kind != "cash":
+            identity.addWidget(label(f"Depuis l’entrée n° {source['number']}", 12, MUTED, wrap=True))
+        if not debit and kind != "cash" and item["outflows"]:
             rest = source["balance"]
             if available(source):
-                if kind == "cash":
-                    info = MASK if self.hidden else money(rest["amount"], currency)
-                elif kind == "property":
+                if kind == "property":
                     info = "  ·  ".join(f"{n} × {t}" for t, n in rest["lots"] if n)
                 else:
                     info = MASK if self.hidden else f"{plain(rest['quantity'])} {item['unit']}"
@@ -612,17 +675,11 @@ class MainWindow(QMainWindow):
             bar.addWidget(button("", lambda: self.show_item(item), "right", "quiet", "Voir la fiche", 34))
         else:
             if debit:
-                origin_button = button(
-                    "Origines" if len(parts) > 1 else "Origine",
-                    lambda: self.show_item(item if parts else source),
-                    "back",
-                    "quiet",
-                    "Voir la répartition" if parts else "Voir l’entrée d’origine",
-                    34,
-                    16,
-                )
-                origin_button.setFixedWidth(88)
-                bar.addWidget(origin_button)
+                if kind != "cash":
+                    origin_button = button("Origine", lambda: self.show_item(source), "back", "quiet",
+                                           "Voir l’entrée d’origine", 34, 16)
+                    origin_button.setFixedWidth(88)
+                    bar.addWidget(origin_button)
                 action_icons(bar, lambda: self.outflow(source, item), lambda: self.remove_outflow(item))
             else:
                 withdraw = button(
@@ -632,7 +689,7 @@ class MainWindow(QMainWindow):
                 withdraw.setEnabled(available(source))
                 if not withdraw.isEnabled():
                     withdraw.setCursor(Qt.ArrowCursor)
-                hint = "Retirer dans cette devise, par ancienneté" if kind == "cash" else "Enregistrer une sortie"
+                hint = "Retirer dans cette devise et ce lieu" if kind == "cash" else "Enregistrer une sortie"
                 withdraw.setToolTip(hint if available(source) else "Solde épuisé")
                 bar.addWidget(withdraw)
                 action_icons(bar, lambda: self.edit_item(source), lambda: self.delete_item(source))
@@ -640,14 +697,12 @@ class MainWindow(QMainWindow):
 
     def search_record(self, item):
         name, detail = asset_info(item, self.hidden)
-        parts = item.get("allocations", ())
         numbers = ()
-        if item["outflow_id"] is not None:
-            numbers = tuple(n for _, n, _ in parts) or (self.origins[item["entry_id"]]["number"],)
-        linked = " ".join(self.origins[key]["name"] for key, _, _ in parts)
+        if item["outflow_id"] is not None and item["kind"] != "cash":
+            numbers = (self.origins[item["entry_id"]]["number"],)
         ref = f"N° {item['number']}"
         text = " ".join((name, detail, item["code"], item["owner"], TITLES[item["kind"]], readable(item),
-                         ref, ref.replace("N° ", "N°"), linked, item["currency_name"]))
+                         ref, ref.replace("N° ", "N°"), item["currency_name"]))
         return text.casefold(), numbers
 
     def filter_items(self, term, *, reset=True):
@@ -682,39 +737,24 @@ class MainWindow(QMainWindow):
     def show_item(self, item):
         source = self.origins[item.get("entry_id", item["id"])]
         debit = item.get("outflow_id") is not None
-        parts = item.get("allocations")
         title = f"Sortie n° {item['number']}" if debit else f"Entrée n° {source['number']}"
-        if parts:
-            title = f"Répartition de la sortie n° {item['number']}"
         dlg = Dialog(self, title, "Fermer")
         dlg.body.addLayout(pair(*asset_info(item, self.hidden)))
         dlg.body.addLayout(pair(TITLES[item["kind"]], f"{item['owner']}  ·  {readable(item)}"))
         symbol = self.codes[item["code"]]["symbol"]
         value = MASK if self.hidden else ("−" if debit else "+") + money(item["amount"], symbol)
-        if parts:
-            dlg.body.addWidget(label(value, 16, DANGER, True))
+        if item["kind"] == "cash":
+            dlg.body.addLayout(pair(value, item["code"]))
+        else:
+            dlg.body.addLayout(pair(value, f"Entrée n° {source['number']} du {readable(source)}  ·  {item['code']}"))
+            balance = source["balance"]
+            rest = MASK if self.hidden else money(balance["amount"], symbol)
             dlg.body.addWidget(line())
-            for asset_id, serial, used in parts:
-                credit = self.origins[asset_id]
-                name = credit["name"] or credit["currency_name"]
-                amount = MASK if self.hidden else money(used, symbol)
-                balance = MASK if self.hidden else money(credit["balance"]["amount"], symbol)
-                dlg.body.addLayout(pair(
-                    f"Entrée n° {serial}  ·  {name}",
-                    f"{readable(credit)}  ·  Prélevé {amount}  ·  Solde actuel {balance}",
-                ))
-            dlg.cancel.hide()
-            dlg.exec_()
-            return
-        dlg.body.addLayout(pair(value, f"Entrée n° {source['number']} du {readable(source)}  ·  {item['code']}"))
-        balance = source["balance"]
-        rest = MASK if self.hidden else money(balance["amount"], symbol)
-        dlg.body.addWidget(line())
-        dlg.body.addWidget(label(f"Solde de l’entrée  ·  {rest}", 14, TEAL, True, True))
-        if source["kind"] != "cash" and available(source):
-            pos = dict(source, **balance)
-            pos["lots"] = [(name, n) for name, n in pos["lots"] if n]
-            dlg.body.addWidget(label(asset_info(pos, self.hidden)[1], 13, MUTED, wrap=True))
+            dlg.body.addWidget(label(f"Solde de l’entrée  ·  {rest}", 14, TEAL, True, True))
+            if available(source):
+                pos = dict(source, **balance)
+                pos["lots"] = [(name, n) for name, n in pos["lots"] if n]
+                dlg.body.addWidget(label(asset_info(pos, self.hidden)[1], 13, MUTED, wrap=True))
         dlg.cancel.hide()
         dlg.exec_()
 
@@ -967,8 +1007,15 @@ class MainWindow(QMainWindow):
             pair(
                 "Entrées et Sorties",
                 "Les numéros suivent les dates de chaque profil. À date égale, l’ordre de saisie départage les opérations. "
-                "Recherchez « n° 3 » pour l’opération ou « origine n° 3 » pour les sorties associées. "
-                "Le numéraire est prélevé par ancienneté dans la devise choisie. Les autres retraits restent liés au lot sélectionné.",
+                "Recherchez « n° 3 » pour retrouver l’opération. Le numéraire est débité par ancienneté "
+                "dans la devise et le lieu choisis. Les autres retraits concernent le lot sélectionné.",
+            )
+        )
+        dlg.body.addLayout(
+            pair(
+                "Lieux de stockage",
+                "Créez un lieu dans le récapitulatif de l’accueil ou pendant la saisie. "
+                "Le lieu est facultatif pour le numéraire, les métaux et les cryptos.",
             )
         )
         dlg.body.addLayout(

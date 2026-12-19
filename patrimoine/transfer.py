@@ -29,7 +29,7 @@ INVALID = "Ce fichier n’est pas une sauvegarde complète de Patrimoine."
 def counts(book):
     return tuple(
         book.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
-        for table in ("person", "household", "asset", "outflow", "currency", "lease", "rent_payment")
+        for table in ("person", "household", "asset", "outflow", "currency", "lease", "rent_payment", "storage")
     )
 
 
@@ -40,6 +40,9 @@ def _columns(db, table):
 def _layout(source, dest, version):
     """N’accepter que les tables et colonnes des versions effectivement distribuées."""
     layout = {name: _columns(dest, name) for name in TABLES}
+    if version < 7:
+        del layout["storage"]
+        layout["asset"].remove("storage_id")
     if version < 5:
         for name in RENT_TABLES:
             del layout[name]
@@ -116,7 +119,7 @@ def _validate(book):
     """Vérifier les valeurs avant toute conversion, puis rejouer les soldes de tous les profils."""
     db = book.db
     check_integrity(db)
-    for table in ("person", "household"):
+    for table in ("person", "household", "storage"):
         for r in db.execute(f"SELECT * FROM {table}"):
             _require(r["id"] > 0 and clean(r["name"], "Le nom", 48) == r["name"])
             _require(r["name"].casefold() == r["folded"])
@@ -131,7 +134,7 @@ def _validate(book):
     limits = dict(db.execute("SELECT person,last_number FROM counter"))
     _require(all(type(n) is int and n >= 0 for n in limits.values()))
     for r in db.execute("SELECT name,seq FROM sqlite_sequence"):
-        _require(r["name"] in ("asset", "outflow", "person", "household", "lease"))
+        _require(r["name"] in ("asset", "outflow", "person", "household", "lease", "storage"))
         _require(type(r["seq"]) is int and r["seq"] >= 0)
     used = set()
     for debit, query in (

@@ -302,6 +302,7 @@ function home() {
                 : ""
         }
         ${group() ? "" : newActions()}
+        ${storageSummary()}
         ${!hidden && S.history ? '<section id="history" class="card stack" aria-label="Évolution du patrimoine"></section>' : ""}
         ${
             !S.journal.length
@@ -390,6 +391,68 @@ actions.removeProfile = (key) => {
         () => actions.editProfile(key),
     );
 };
+const unlocated = "Sans lieu";
+function storageSummary() {
+    if (group() && !S.stored.length) return "";
+    return `<section class="card stack tight" aria-label="Lieux de stockage">
+        <div class="split"><h2>Lieux de stockage</h2>${group() ? "" : link("storagePlaces", "Gérer les lieux")}</div>
+        ${
+            S.stored.length
+                ? join(
+                      S.stored,
+                      (place) => `<div class="storage-group stack tight">
+                    <h3>${h(place.name)}</h3>
+                    ${join(place.assets, (asset) => {
+                        const text =
+                            asset.name +
+                            " · " +
+                            asset.code +
+                            (asset.unit ? " · " + mask(num(asset.quantity)) + " " + asset.unit : "");
+                        return kv(text, amount(asset.amount, asset.code));
+                    })}</div>`,
+                  )
+                : "<p>Ajoutez un lieu à une entrée de numéraire, de métal ou de crypto.</p>"
+        }</section>`;
+}
+actions.storagePlaces = () =>
+    sheet(
+        "Lieux de stockage",
+        btn("editStorage", "Ajouter un lieu", "plus") +
+            (S.storagePlaces.length
+                ? `<div class="panel">${join(S.storagePlaces, ([id, name]) => row("editStorage", "files", name, "", id))}</div>`
+                : "<p>Aucun lieu enregistré.</p>"),
+    );
+function storageForm(key, after = actions.storagePlaces, back = actions.storagePlaces) {
+    const place = S.storagePlaces.find(([id]) => id === key);
+    sheet(
+        place ? "Modifier le lieu de stockage" : "Nouveau lieu de stockage",
+        field("name", "Nom du lieu", place?.[1], "Ex. Coffre-fort maison", 'required maxlength="48"') +
+            (place ? btn("removeStorage", "Supprimer le lieu", "trash", "danger", key) : ""),
+        async (fd) => {
+            const result = await rpc("storage", { key, name: fd.get("name") });
+            S = result.state;
+            render();
+            after(result.id);
+        },
+        "Enregistrer",
+        back,
+    );
+}
+actions.editStorage = (key) => storageForm(key ? Number(key) : null);
+actions.removeStorage = (arg) => {
+    const key = Number(arg);
+    const name = S.storagePlaces.find(([id]) => id === key)[1];
+    confirmAction(
+        "Supprimer le lieu de stockage ?",
+        name,
+        async () => {
+            await change("removeStorage", { key }, "Lieu supprimé");
+            actions.storagePlaces();
+        },
+        () => storageForm(key),
+    );
+};
+
 function rates() {
     return `<h1>Devises</h1><p>Le taux indique la valeur en dollars de 1 unité. Il s’applique à tous les profils.</p>
         ${btn("currency", "Ajouter une devise", "plus")}
@@ -446,7 +509,7 @@ actions.files = () =>
         S.demo ? "Quitter l’exemple" : "Découvrir un exemple",
         S.demo ? "Effacer les essais et revenir à vos données" : "Profils fictifs en mémoire",
     )}
-    ${row("help", "info", "Mode d’emploi", "Patrimoine pour Android · 1.2")}</div>`,
+    ${row("help", "info", "Mode d’emploi", "Patrimoine pour Android · 1.3")}</div>`,
     );
 actions.help = () =>
     sheet(
@@ -455,6 +518,7 @@ actions.help = () =>
     <p>Créez un profil et vos devises. Dans Journal, ajoutez des entrées. Pour une sortie, choisissez un bien ou une devise et saisissez une valeur positive.</p>
     <p>Les numéros suivent les dates, puis l’ordre de saisie pour un même jour. Le numéraire est prélevé sur les entrées les plus anciennes. Les biens sont valorisés au prix d’achat.</p>
     <h3>Évolution du patrimoine</h3><p>Dans Accueil, choisissez la durée et l’année de fin. Touchez un point ou un anneau pour voir la répartition à cette date, aux taux actuels.</p>
+    <h3>Lieux de stockage</h3><p>Créez un lieu dans le récapitulatif de l’accueil ou pendant la saisie. Pour une sortie de numéraire, choisissez la devise et le lieu.</p>
     <h3>Suivre les loyers</h3><p>Choisissez les biens loués, puis touchez un mois pour le marquer payé. Terminer conserve la fiche dans l’historique. Supprimer la location efface la fiche et ses règlements. Aucun loyer ne crée d’opération.</p>
     <h3>Changer d’appareil</h3><p>Sauvegardez la base, copiez le fichier .sqlite3 puis importez-le sur l’autre appareil. Les bases restent indépendantes. Pensez à exporter avant de désinstaller.</p>
     <p>Les montants des formulaires restent visibles pendant la saisie.</p>`,
@@ -511,7 +575,16 @@ actions.safety = async (i) => preview(await rpc("safety", { index: Number(i) }))
 actions.import = async () => preview(await rpc("import", {}, true));
 function preview(data) {
     if (data.cancelled) return;
-    const labels = ["Profils", "Groupes", "Entrées", "Sorties", "Devises", "Locations", "Règlements"];
+    const labels = [
+        "Profils",
+        "Groupes",
+        "Entrées",
+        "Sorties",
+        "Devises",
+        "Locations",
+        "Règlements",
+        "Lieux de stockage",
+    ];
     sheet(
         "Vérifier l’import",
         hint(

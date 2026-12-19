@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from patrimoine.ledger import Ledger, summarize
-from patrimoine.movements import cash_limit, movements, preview_cash
+from patrimoine.movements import cash_limit, movements
 
 
 class CashFlow(unittest.TestCase):
@@ -107,8 +107,9 @@ class CashFlow(unittest.TestCase):
         ids = [self.credit("0.1") for _ in range(3)]
         self.spend(ids[-1], "0,21")
         self.assertEqual([self.balance(x) for x in ids], [0, 0, Decimal("0.09")])
-        self.assertEqual(preview_cash(self.book.assets(self.alice), "2026-01-03", Decimal("0.09")),
-                         ((ids[2], 3, Decimal("0.09")),))
+        self.spend(ids[-1], "0,09")
+        latest = movements(self.book.assets(self.alice))[0]
+        self.assertEqual(latest["allocations"], ((ids[2], 3, Decimal("0.09")),))
 
     def test_edit_moves_the_first_source_then_delete_replays_the_rest(self):
         a = self.credit("100")

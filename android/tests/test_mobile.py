@@ -11,6 +11,7 @@ from mobile import Mobile
 
 from patrimoine.example import example
 from patrimoine.ledger import check_copy
+from patrimoine.movements import movements
 from patrimoine.transfer import counts, read_backup
 
 
@@ -56,17 +57,19 @@ class MobileTest(unittest.TestCase):
         self.send("exit", entry=first, day="2026-02-04", amount="50")
         second = self.cash("05", "200")
         params = dict(entry=second, day="2026-02-06", amount="101")
-        expected = [[first, 1, "100"], [second, 3, "1"]]
-        self.assertEqual(self.send("limit", **params)["parts"], expected)
+        self.assertEqual(self.send("limit", **params), {"amount": "300"})
         result = self.send("exit", **params, description="Courses")
-        self.assertEqual(result["state"]["journal"][0]["allocations"], expected)
+        self.assertNotIn("allocations", result["state"]["journal"][0])
         self.send("exit", key=result["id"], entry=first, day="2026-02-06", amount="305", ok=False)
         self.cash("01", "30")
         journal = self.phone.state()["journal"]
         self.assertEqual([x["number"] for x in journal], [5, 4, 3, 2, 1])
         self.assertEqual(journal[0]["description"], "Courses")
-        self.assertEqual(journal[0]["allocations"], ((first, 2, 101),))
-        self.assertEqual(journal[1]["balance"]["amount"], 200)
+        self.assertNotIn("balance", journal[1])
+        book = self.phone.book
+        rows = movements(book.assets(book.remembered()))
+        self.assertEqual(rows[0]["allocations"], ((first, 2, 101),))
+        self.assertEqual(rows[1]["balance"]["amount"], 200)
 
     def test_currency_keeps_originals(self):
         self.profile()
@@ -81,6 +84,21 @@ class MobileTest(unittest.TestCase):
             self.assertEqual(after["summary"]["total"], total)
             self.assertEqual(before["journal"], after["journal"])
             self.assertEqual(before["summary"]["balances"], after["summary"]["balances"])
+
+    def test_storage_picker_and_limit_share_the_same_pool(self):
+        self.profile()
+        bank = self.send("storage", name="Banque HSBC")["id"]
+        safe = self.send("storage", name="Coffre-fort maison")["id"]
+        entry = dict(kind="cash", day="2026-02-01", code="USD")
+        key = self.send("entry", **entry, amount="10", storage_id=bank)["id"]
+        self.send("entry", **entry, amount="900", storage_id=safe)
+        self.assertEqual(self.send("limit", entry=key, day="2026-02-02"), {"amount": "10"})
+        self.send("exit", entry=key, day="2026-02-02", amount="11", ok=False)
+        self.send("exit", entry=key, day="2026-02-02", amount="8")
+        places = self.send("storage", key=bank, name="Compte commun")["state"]["stored"]
+        self.assertEqual([(s["name"], s["assets"][0]["amount"]) for s in places],
+                         [("Coffre-fort maison", "900"), ("Compte commun", "2")])
+        self.send("removeStorage", key=bank, ok=False)
 
     def test_group_and_example_are_isolated(self):
         alice = self.profile()

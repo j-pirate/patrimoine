@@ -188,6 +188,8 @@ input:read-only:not([type=date]):not([type=checkbox]) { background:var(--paper) 
 .snapshot .flow { gap:16px }
 .snapshot i { display:inline-block; margin-right:6px; border-radius:50%; width:9px; height:9px }
 .snapshot b { flex:none }
+.storage-group { padding-top:10px; border-top:1px solid var(--line) }
+.storage-group .kv strong { flex:none }
 @media (min-width:500px) {
   .evolution { height:195px }
   .sample,.tick span { font-size:.8rem }

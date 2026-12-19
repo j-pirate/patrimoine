@@ -4,6 +4,7 @@ from pathlib import Path
 
 from PyQt5.QtCore import QDate, QPoint, Qt
 from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QFrame
 
 from patrimoine.__main__ import application
 from patrimoine.example import example
@@ -31,6 +32,8 @@ def main():
     window.show()
     QTest.mouseMove(window, QPoint(10, 10))
     capture(window, "accueil")
+    storage = next(frame for frame in window.findChildren(QFrame) if frame.accessibleName() == "Lieux de stockage")
+    capture(storage, "stockage")
     selector = window.findChild(Selector)
     QTest.mouseClick(selector, Qt.LeftButton)
     menu = selector.popup
@@ -97,9 +100,10 @@ def main():
     form.reject()
 
     who = book.save_scope("person", "Camille")
-    first = book.save_asset(who, "cash", "2026-12-01", "150", "USD", name="Salaire")
+    bank = next(key for key, name in book.storage_places().items() if name == "Banque HSBC")
+    first = book.save_asset(who, "cash", "2026-12-01", "150", "USD", name="Salaire", storage_id=bank)
     book.save_outflow(who, first, "2026-12-06", amount="50", description="Courses")
-    second = book.save_asset(who, "cash", "2026-12-10", "200", "USD", name="Prime")
+    second = book.save_asset(who, "cash", "2026-12-10", "200", "USD", name="Prime", storage_id=bank)
     form = OutflowForm(window, book, who, book.assets(who))
     form.show()
     form.day.setDate(QDate(2026, 12, 15))

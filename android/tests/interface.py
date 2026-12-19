@@ -124,15 +124,34 @@ def verify(page, phone, backup):
     save(name="Lou")
     touch("currency")
     save(code="EUR", name="Euro", symbol="€", rate="1,1")
-    for day, value in [("02", "150"), ("04", "200")]:
-        touch("entry")
-        save(day="2026-03-" + day, amount=value)
+    touch("entry")
+    page.locator('#form [name="day"]').fill("2026-03-02")
+    page.locator('#form [name="amount"]').fill("150")
+    page.locator("#new-storage").tap()
+    save(name="Banque HSBC")
+    assert page.locator('#form [name="day"]').input_value() == "2026-03-02"
+    assert page.locator('#form [name="amount"]').input_value() == "150"
+    bank = page.locator('#form [name="storage_id"]').input_value()
+    assert bank
+    save()
+    touch("entry")
+    page.locator('#form [name="storage_id"]').select_option(bank)
+    save(day="2026-03-04", amount="200")
     for day, value in [("03", "50"), ("05", "101")]:
         touch("exit")
         touch("exit", "i2")
         save(description="Courses", day="2026-03-" + day, amount=value)
     journal = page.evaluate("S.journal")
-    assert journal[0]["allocations"] == [[1, 1, "100"], [2, 3, "1"]]
+    assert journal[0]["amount"] == "101" and "allocations" not in journal[0]
+    assert page.get_by_role("region", name="Lieux de stockage").get_by_text("Banque HSBC").count() == 1
+    touch("nav", "journal")
+    page.locator("#search").fill("Banque HSBC")
+    assert page.locator("#rows .row").count() == 4
+    assert "Reste" not in page.locator("#rows").inner_text()
+    touch("detail", "o2")
+    assert "Banque HSBC" in page.locator("#sheet").inner_text()
+    assert "Origine de la sortie" not in page.locator("#sheet").inner_text()
+    touch("close")
     touch("nav", "rates")
     touch("currency", "EUR")
     save(rate="1,2")
@@ -147,6 +166,7 @@ def verify(page, phone, backup):
     save()
     assert page.evaluate("S.active.name") == "Lou"
     assert journal == page.evaluate("S.journal")
+    assert page.evaluate("S.storagePlaces[0][1]") == "Banque HSBC"
     touch("files")
     touch("backups")
     touch("safety", "0")

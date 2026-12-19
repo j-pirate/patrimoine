@@ -10,6 +10,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from .ledger import TITLES, plain, summarize
 from .movements import movements
 from .rentals import MONTHS, choices, format_serials, inventory, leases
+from .storage import UNLOCATED, stored_assets
 
 MIME = "application/vnd.oasis.opendocument.spreadsheet"
 # Les largeurs sont exprimées en centimètres.
@@ -28,8 +29,9 @@ SHEETS = {
             "Unité",
             "Pays",
             "N° des entrées utilisées",
+            "Lieu de stockage",
         ),
-        (4, 2, 3, 3, 6, 5, 2, 5, 5, 2, 4, 4),
+        (4, 2, 3, 3, 6, 5, 2, 5, 5, 2, 4, 4, 6),
     ),
     "Soldes": (
         (
@@ -82,6 +84,11 @@ SHEETS = {
     "Totaux": (
         ("Type", "Nom", "Total en USD", "Taux manquants", "Devise", "Solde en devise"),
         (3, 5, 6, 5, 3, 6),
+    ),
+    "Lieux de stockage": (("Nom du lieu",), (6,)),
+    "Patrimoine par lieu": (
+        ("Type", "Profil ou groupe", "Lieu", "Actif", "Valeur", "Devise", "Quantité", "Unité"),
+        (3, 5, 6, 5, 5, 3, 5, 2),
     ),
     "Profils": (("Profil", "Dernier profil sélectionné"), (6, 6)),
     "Groupes": (("Groupe", "Profil membre", "Dernier groupe sélectionné"), (6, 6, 6)),
@@ -147,27 +154,24 @@ def _transactions(sheets, owner, entries, retained):
         direction = "Sortie" if debit else "Entrée"
         ref = (owner, num, day, direction, name)
         origins = []
-        if debit:
-            parts = op.get("allocations") or [(src["id"], src["number"], op["amount"])]
-            for key, serial, amount in parts:
-                credit = by_id[key]
-                origins.append(str(serial))
-                sheets["Origines"].append(
-                    (
-                        owner,
-                        num,
-                        day,
-                        name,
-                        serial,
-                        date.fromisoformat(credit["day"]),
-                        credit["name"],
-                        amount,
-                        code,
-                        quantity,
-                        unit,
-                    )
+        if debit and op["kind"] != "cash":
+            origins.append(str(src["number"]))
+            sheets["Origines"].append(
+                (
+                    owner,
+                    num,
+                    day,
+                    name,
+                    src["number"],
+                    date.fromisoformat(src["day"]),
+                    src["name"],
+                    op["amount"],
+                    code,
+                    quantity,
+                    unit,
                 )
-        else:
+            )
+        elif not debit and op["kind"] != "cash":
             balance = src["balance"]
             sheets["Soldes"].append(
                 (
@@ -193,6 +197,7 @@ def _transactions(sheets, owner, entries, retained):
                 unit,
                 op["country"],
                 ", ".join(origins),
+                (op["storage_name"] or UNLOCATED) if op["kind"] != "property" else None,
             )
         )
         for label, count in op["lots"]:
@@ -209,6 +214,7 @@ def workbook(book):
     codes, scopes, active = book.currencies(), book.scopes(), book.remembered()
     people = {s.id: s.name for s in scopes if s.kind == "person"}
     selections = choices(book)
+    sheets["Lieux de stockage"] = [(name,) for name in book.storage_places().values()]
     for code, info in codes.items():
         sheets["Devises"].append((code, info["name"], info["symbol"], info["rate"]))
     for s in scopes:
@@ -223,10 +229,17 @@ def workbook(book):
             for member in s.members:
                 sheets["Groupes"].append((s.name, people[member], selected))
         summary = summarize(entries, codes)
+        scope_type = "Profil" if s.kind == "person" else "Groupe"
+        for place in stored_assets(entries):
+            for asset in place["assets"]:
+                sheets["Patrimoine par lieu"].append(
+                    (scope_type, s.name, place["name"], asset["name"], asset["amount"],
+                     asset["code"], asset["quantity"], asset["unit"])
+                )
         for i, (code, balance) in enumerate(summary.balances.items()):
             sheets["Totaux"].append(
                 (
-                    "Profil" if s.kind == "person" else "Groupe",
+                    scope_type,
                     s.name,
                     summary.total if i == 0 else None,
                     ", ".join(summary.missing) if i == 0 else "",
@@ -373,14 +386,11 @@ def _content(sheets):
 def write_ods(book, path, *, rental_scope=None):
     """Créer le tableur complet ou une copie des seuls loyers du profil, sans écrasement."""
     target = Path(path)
-    if rental_scope is None:
-        sheets = workbook(book)
-    else:
-        with book.db:
-            book.db.execute("BEGIN")
-            book.db.execute("SELECT count(*) FROM person").fetchone()
-            book.check_view()
-            sheets = rental_workbook(book, rental_scope)
+    with book.db:
+        book.db.execute("BEGIN")
+        book.db.execute("SELECT count(*) FROM person").fetchone()
+        book.check_view()
+        sheets = workbook(book) if rental_scope is None else rental_workbook(book, rental_scope)
     target.touch(mode=0o600, exist_ok=False)
     try:
         with ZipFile(target, "w", compression=ZIP_DEFLATED) as archive:

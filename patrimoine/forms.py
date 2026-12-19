@@ -15,7 +15,8 @@ from PyQt5.QtWidgets import (
 
 from .art import MUTED, TEAL, glyph, icon
 from .ledger import MAX_WHOLE, TITLES, UNITS, money, number, plain, prepare_outflow
-from .movements import cash_limit, mixed, preview_cash, remaining
+from .movements import cash_bucket, cash_limit, mixed, remaining
+from .storage import UNLOCATED
 from .widgets import DANGER, Combo, button, label, layout, line, row, scroll
 
 
@@ -256,6 +257,19 @@ class CountInput(QSpinBox):
         event.ignore()
 
 
+class StorageForm(Dialog):
+    def __init__(self, parent, book, key=None):
+        super().__init__(parent, "Nouveau lieu de stockage" if key is None else "Modifier le lieu de stockage")
+        self.book, self.key = book, key
+        self.name = entry("Ex. Coffre-fort maison", book.storage_places().get(key, ""))
+        self.name.setMaxLength(48)
+        self.body.addLayout(field("Nom du lieu", self.name))
+        self.name.setFocus()
+
+    def commit(self):
+        return self.book.save_storage(self.name.text(), self.key)
+
+
 class AssetForm(Dialog):
     def __init__(self, parent, book, scope, current=None, kind="cash"):
         super().__init__(
@@ -345,6 +359,19 @@ class AssetForm(Dialog):
         currencies.addWidget(self.add_code)
         cost.addLayout(field("Devise", currencies), 4)
         self.body.addLayout(cost)
+        self.storage_field = QWidget()
+        self.storage_choice = Combo()
+        self.storage_choice.setAccessibleName("Lieu de stockage (facultatif)")
+        self.storage_choice.setMinimumContentsLength(12)
+        self.storage_choice.setSizeAdjustPolicy(Combo.AdjustToMinimumContentsLengthWithIcon)
+        storage_line = row(gap=5)
+        storage_line.addWidget(self.storage_choice, 1)
+        storage_line.addWidget(button(
+            "", self.add_storage, "plus", "", "Ajouter un lieu de stockage", height=39
+        ))
+        layout(self.storage_field).addLayout(field("Lieu de stockage (facultatif)", storage_line))
+        self.load_storage(current["storage_id"] if current else None)
+        self.body.addWidget(self.storage_field)
         self.hint = label("", 13, MUTED, wrap=True)
         self.body.addWidget(self.hint)
         self.set_kind(self.kind)
@@ -374,6 +401,18 @@ class AssetForm(Dialog):
         form = CurrencyForm(self, self.book)
         if form.exec_():
             self.load_codes(form.result_value)
+
+    def load_storage(self, selected):
+        self.storage_choice.clear()
+        self.storage_choice.addItem(UNLOCATED, None)
+        for key, name in self.book.storage_places().items():
+            self.storage_choice.addItem(name, key)
+        self.storage_choice.setCurrentIndex(max(0, self.storage_choice.findData(selected)))
+
+    def add_storage(self):
+        form = StorageForm(self, self.book)
+        if form.exec_():
+            self.load_storage(form.result_value)
 
     def add_type(self, name="Garage", count=1):
         wrap = QWidget()
@@ -424,20 +463,23 @@ class AssetForm(Dialog):
         self.place.setVisible(kind == "property")
         self.measures.setVisible(kind == "metal")
         self.types.setVisible(kind == "property")
+        self.storage_field.setVisible(kind != "property")
         self.day_caption.setText("Date" if kind == "cash" else "Date d’achat")
         self.amount_caption.setText("Montant" if kind == "cash" else "Prix d’achat total")
         self.money.setAccessibleName(self.amount_caption.text())
         self.hint.setText(
             {
-                "cash": "Les sorties utilisent en premier les sommes les plus anciennes de cette devise.",
+                "cash": "",
                 "metal": "Indiquez le prix payé pour l’ensemble de la quantité saisie.",
                 "property": "Tous les biens de cet achat restent sur une seule fiche, avec un prix global.",
             }[kind]
         )
+        self.hint.setVisible(bool(self.hint.text()))
         if self.current and self.current["outflows"]:
             self.hint.setText(
                 "Des sorties sont liées à cette entrée. Sa date et ses valeurs restent modifiables si elles couvrent ces sorties."
             )
+            self.hint.show()
         if self.isVisible():
             self.fit()
 
@@ -453,12 +495,13 @@ class AssetForm(Dialog):
             quantity=self.quantity.text(),
             unit=self.unit.currentText(),
             lots=[(t.currentText(), n.value()) for _, n, t, _ in self.lots],
+            storage_id=self.storage_choice.currentData() if self.kind != "property" else None,
             key=self.current["id"] if self.current else None,
         )
 
 
 class OutflowForm(Dialog):
-    """Numéraire par devise, autres retraits par lot."""
+    """Numéraire par devise et lieu, autres retraits par lot."""
 
     def __init__(self, parent, book, scope, entries, current=None):
         super().__init__(
@@ -473,7 +516,7 @@ class OutflowForm(Dialog):
         self.cash = {}
         for credit in book.assets(scope):
             if credit["kind"] == "cash":
-                self.cash.setdefault(credit["code"], []).append(credit)
+                self.cash.setdefault(cash_bucket(credit), []).append(credit)
         self.key = current["outflow_id"] if current else None
         self.symbols = book.currencies()
         self.source = Combo()
@@ -482,20 +525,23 @@ class OutflowForm(Dialog):
         seen = set()
         for item in entries:
             if item["kind"] == "cash":
-                if item["code"] in seen:
+                bucket = cash_bucket(item)
+                if bucket in seen:
                     continue
-                seen.add(item["code"])
+                seen.add(bucket)
             self.entries.append(item)
             name = item["name"] or item["currency_name"]
             place = f" · {item['country']}" if item["country"] else ""
             day = QDate.fromString(item["day"], Qt.ISODate).toString("dd/MM/yyyy")
             if item["kind"] == "cash":
-                text = f"Numéraire  ·  {item['currency_name']}  ·  {item['code']}"
+                text = f"{item['currency_name']}  ·  {item['code']}  ·  {item['storage_name'] or UNLOCATED}"
             else:
+                if item["storage_name"]:
+                    place = f" · {item['storage_name']}"
                 text = f"N° {item['number']}  ·  {name}{place}  ·  {day}  ·  {item['code']}"
             self.source.addItem(text, item["id"])
             self.source.setItemData(self.source.count() - 1, text, Qt.ToolTipRole)
-        self.body.addLayout(field("Devise ou entrée d’origine", self.source))
+        self.body.addLayout(field("Devise et lieu, ou lot à utiliser", self.source))
         self.source.setEnabled(len(self.entries) > 1 and not current)
         self.source.setToolTip(self.source.currentText())
         self.panel = None
@@ -512,7 +558,7 @@ class OutflowForm(Dialog):
         self.source.setToolTip(self.source.currentText())
         self.symbol = self.symbols[self.item["code"]]["symbol"]
         self.limit = remaining(self.item, self.key)
-        self.pool = self.cash[self.item["code"]] if self.item["kind"] == "cash" else []
+        self.pool = self.cash[cash_bucket(self.item)] if self.item["kind"] == "cash" else []
         kind = self.item["kind"]
         self.panel = QWidget()
         self.body.addWidget(self.panel)
@@ -583,13 +629,11 @@ class OutflowForm(Dialog):
         else:
             self.description = entry("Ex. Courses", self.current["description"] if self.current else "")
             body.addLayout(field("Nom ou descriptif (facultatif)", self.description))
-            note = "Le montant sera prélevé sur les entrées les plus anciennes de cette devise."
-        body.addWidget(label(note, 13, MUTED, wrap=True))
+            note = ""
+        if note:
+            body.addWidget(label(note, 13, MUTED, wrap=True))
         self.preview = label("", 15, DANGER, True, True)
         body.addWidget(self.preview)
-        self.breakdown = label("", 13, MUTED, wrap=True)
-        body.addWidget(self.breakdown)
-        self.breakdown.hide()
         self.money.textChanged.connect(self.refresh)
         self.quantity.textChanged.connect(self.refresh)
         self.day.dateChanged.connect(self.refresh)
@@ -631,7 +675,6 @@ class OutflowForm(Dialog):
             full = all(s.value() == s.maximum() for s in self.counts.values())
             self.manual.setVisible(not full)
         self.error.hide()
-        self.breakdown.hide()
         if self.pool:
             day = self.day.date().toString(Qt.ISODate)
             self.limit["amount"] = cash_limit(self.pool, day, self.key)
@@ -639,16 +682,15 @@ class OutflowForm(Dialog):
         try:
             if self.pool:
                 amount = number(self.money.text())
-                parts = preview_cash(self.pool, day, amount, self.key)
-                detail = "   +   ".join(f"N° {n} · {money(value, self.symbol)}" for _, n, value in parts)
-                self.breakdown.setText(detail)
-                self.breakdown.show()
+                if amount <= self.limit["amount"]:
+                    self.preview.setText(f"Valeur retirée  ·  −{money(amount, self.symbol)}")
+                else:
+                    self.preview.setText("Montant supérieur au solde disponible dans ce lieu.")
             else:
                 amount = prepare_outflow(self.item, **self.fields())["amount"]
+                self.preview.setText(f"Valeur retirée  ·  −{money(amount, self.symbol)}")
         except ValueError:
             self.preview.setText("Valeur retirée  ·  —")
-        else:
-            self.preview.setText(f"Valeur retirée  ·  −{money(amount, self.symbol)}")
         if self.isVisible():
             self.fit()
 

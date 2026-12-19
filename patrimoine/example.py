@@ -10,6 +10,9 @@ def example(with_outflows=False):
     bob = book.save_scope("person", "Bob Martin")
     family = book.save_scope("group", "Famille Martin", [alice.id, bob.id])
     book.save_currency("EUR", "Euro", "€", "1.10")
+    bank = book.save_storage("Banque HSBC")
+    safe = book.save_storage("Coffre-fort maison")
+    wallet = book.save_storage("Portefeuille crypto")
     book.save_asset(
         alice,
         "property",
@@ -20,11 +23,11 @@ def example(with_outflows=False):
         country="France",
         lots=[("Garage", 4), ("Appartement", 3)],
     )
-    euros = book.save_asset(alice, "cash", "2025-11-02", "15000", "EUR", name="Épargne")
-    book.save_asset(alice, "metal", "2024-06-18", "13500", "USD", name="Or", quantity="200", unit="g")
-    book.save_asset(bob, "cash", "2025-11-06", "30000", "USD")
+    euros = book.save_asset(alice, "cash", "2025-11-02", "15000", "EUR", name="Épargne", storage_id=bank)
+    book.save_asset(alice, "metal", "2024-06-18", "13500", "USD", name="Or", quantity="200", unit="g", storage_id=safe)
+    book.save_asset(bob, "cash", "2025-11-06", "30000", "USD", storage_id=bank)
     book.save_asset(
-        bob, "metal", "2023-08-03", "21000", "USD", name="Bitcoin", quantity="0.75", unit="unité"
+        bob, "metal", "2023-08-03", "21000", "USD", name="Bitcoin", quantity="0.75", unit="unité", storage_id=wallet
     )
     if with_outflows:
         garages = book.save_asset(

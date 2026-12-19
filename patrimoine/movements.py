@@ -92,7 +92,7 @@ def reconcile(entry, outflows):
 
 
 def allocate_cash(credits, debits):
-    """Répartir chaque sortie entre les entrées de la même personne et de la même devise."""
+    """Répartir les sorties d’un même solde de numéraire par ancienneté."""
     queue = deque(
         [x, x["amount"]] for x in sorted(credits, key=lambda x: (x["day"], x["id"])) if x["amount"]
     )
@@ -131,13 +131,17 @@ def number_movements(entries, exits):
             row["number"] = number
 
 
+def cash_bucket(item):
+    return item["person"], item["code"], item["storage_id"]
+
+
 def reconcile_portfolio(entries, exits):
     """Une seule sortie enregistrée, une part imputée à chaque entrée concernée."""
     number_movements(entries, exits)
     pools = defaultdict(list)
     for entry in entries.values():
         if entry["kind"] == "cash":
-            pools[entry["person"], entry["code"]].append(entry)
+            pools[cash_bucket(entry)].append(entry)
     for credits in pools.values():
         debits = [out for item in credits for out in exits.pop(item["id"], [])]
         shares = allocate_cash(credits, debits)
@@ -175,28 +179,6 @@ def cash_limit(credits, day, excluding=None):
             if when >= day:
                 ceiling = running if ceiling is None else min(ceiling, running)
         return ceiling
-
-
-def preview_cash(credits, day, amount, key=None):
-    history = cash_history(credits)
-    if key is not None:
-        original = next((out for out in history if out["id"] == key), None)
-        if original is None:
-            raise ValueError("Cette sortie a changé. Rouvrez le journal.")
-        history.remove(original)
-        if original["day"] != day:
-            # Une sortie déplacée fait varier d’un rang les entrées qu’elle franchit.
-            before = (original["day"], original["sequence"])
-            after = (day, original["sequence"])
-            adjusted = []
-            for entry in credits:
-                position = (entry["day"], entry["sequence"])
-                serial = entry["number"] - (before < position) + (after < position)
-                adjusted.append(dict(entry, number=serial))
-            credits = adjusted
-    candidate = key if key is not None else max((out["id"] for out in history), default=0) + 1
-    history.append(dict(day=day, amount=amount, id=candidate))
-    return allocate_cash(credits, history)[candidate]
 
 
 def movements(entries, ascending=False):

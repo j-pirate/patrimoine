@@ -23,9 +23,9 @@ UNITS = ("g", "kg", "unité")
 ZERO = Decimal(0)
 CENT = Decimal("0.01")
 MAX_WHOLE = 15
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 RENT_TABLES = ("lease", "lease_unit", "rent_payment", "lease_choice")
-TABLES = ("person", "household", "member", "currency", "asset", "outflow", "preference", "counter",
+TABLES = ("person", "household", "member", "currency", "storage", "asset", "outflow", "preference", "counter",
           *RENT_TABLES, "sqlite_sequence")
 
 
@@ -199,6 +199,8 @@ CREATE TABLE IF NOT EXISTS member(
 CREATE TABLE IF NOT EXISTS currency(
     code TEXT PRIMARY KEY, name TEXT NOT NULL, symbol TEXT NOT NULL, rate TEXT);
 INSERT OR IGNORE INTO currency VALUES ('USD', 'Dollar américain', '$', '1');
+CREATE TABLE IF NOT EXISTS storage(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, folded TEXT UNIQUE NOT NULL);
 CREATE TABLE IF NOT EXISTS asset(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     person INTEGER NOT NULL REFERENCES person ON DELETE RESTRICT,
@@ -260,14 +262,21 @@ class Ledger:
                 if version > SCHEMA_VERSION:
                     raise ValueError("Cette base nécessite une version plus récente de Patrimoine.")
                 if version < 4:
-                    self._upgrade(version)
+                    self._upgrade()
+                if version < 7:
+                    self.db.execute(
+                        """ALTER TABLE asset ADD COLUMN storage_id INTEGER REFERENCES storage ON DELETE RESTRICT
+                           CHECK(storage_id IS NULL OR kind IN ('cash', 'metal'))"""
+                    )
+                if version < 4:
+                    self.complete_history(version)
                 if version < SCHEMA_VERSION:
                     self.db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         except Exception:
             self.db.close()
             raise
 
-    def _upgrade(self, version):
+    def _upgrade(self):
         """Migrer dans la transaction ouverte avec le schéma, y compris les anciens journaux."""
         columns = {r["name"] for r in self.db.execute("PRAGMA table_info(asset)")}
         if "number" in columns:
@@ -279,7 +288,6 @@ class Ledger:
         if "description" not in {r["name"] for r in self.db.execute("PRAGMA table_info(outflow)")}:
             self.db.execute("ALTER TABLE outflow ADD COLUMN description TEXT NOT NULL DEFAULT ''")
         self.db.execute("ALTER TABLE outflow ADD COLUMN sequence INTEGER")
-        self.complete_history(version)
 
     def complete_history(self, version):
         """Compléter les anciennes données avec les mêmes règles à l’ouverture et à l’import."""
@@ -455,6 +463,32 @@ class Ledger:
             except sqlite3.IntegrityError:
                 raise ValueError("Cette devise est utilisée par un actif.") from None
 
+    def storage_places(self):
+        return dict(self.db.execute("SELECT id,name FROM storage ORDER BY folded"))
+
+    def save_storage(self, name, key=None):
+        name = clean(name, "Le nom du lieu", 48)
+        with self.writing():
+            try:
+                if key is None:
+                    return self.db.execute(
+                        "INSERT INTO storage(name,folded) VALUES (?,?)", (name, name.casefold())
+                    ).lastrowid
+                if not self.db.execute(
+                    "UPDATE storage SET name=?,folded=? WHERE id=?", (name, name.casefold(), key)
+                ).rowcount:
+                    raise ValueError("Lieu de stockage introuvable.")
+            except sqlite3.IntegrityError:
+                raise ValueError("Un lieu porte déjà ce nom.") from None
+        return key
+
+    def delete_storage(self, key):
+        with self.writing():
+            try:
+                self.db.execute("DELETE FROM storage WHERE id=?", (key,))
+            except sqlite3.IntegrityError:
+                raise ValueError("Ce lieu est utilisé par une entrée du journal.") from None
+
     def assets(self, scope, key=None):
         """Lire les entrées et leurs sorties dans une même vue cohérente de la base."""
         if scope is None:
@@ -464,14 +498,15 @@ class Ledger:
             where = "p.id IN (SELECT person FROM member WHERE household=?)"
         else:
             where = "p.id=?"
-        # Pour connaître le solde d’une seule entrée, il faut aussi les autres entrées de sa devise.
+        # Le solde d’une entrée numéraire dépend des autres entrées de sa devise et de son lieu.
         target = key
         rows = self.db.execute(
-            f"""SELECT a.*, p.name AS owner, c.name AS currency_name,
+            f"""SELECT a.*, p.name AS owner, c.name AS currency_name, s.name AS storage_name,
                     o.id AS exit_id, o.sequence AS exit_sequence, o.day AS exit_day, o.amount AS exit_amount,
                     o.quantity AS exit_quantity, o.lots AS exit_lots, o.description AS exit_description
                 FROM asset a JOIN person p ON p.id=a.person
-                JOIN currency c ON c.code=a.code LEFT JOIN outflow o ON o.asset_id=a.id
+                JOIN currency c ON c.code=a.code LEFT JOIN storage s ON s.id=a.storage_id
+                LEFT JOIN outflow o ON o.asset_id=a.id
                 WHERE {where} ORDER BY a.day DESC, a.id DESC, o.day, o.id""",
             params,
         )
@@ -538,6 +573,7 @@ class Ledger:
         unit="",
         country="",
         lots=(),
+        storage_id=None,
         key=None,
     ):
         owner = self._owner(scope)
@@ -566,13 +602,17 @@ class Ledger:
                 if items[k][1] > 999999:
                     raise ValueError("Le nombre de biens par type est limité à 999 999.")
             parts = json.dumps(list(items.values()), ensure_ascii=False)
-        args = (kind, name, day, str(value), code, qty, measure, place, parts, owner)
+        args = (kind, name, day, str(value), code, qty, measure, place, parts, storage_id, owner)
         with self.writing():
+            if storage_id is not None and (
+                kind == "property" or type(storage_id) is not int or storage_id not in self.storage_places()
+            ):
+                raise ValueError("Sélectionnez un lieu de stockage valide.")
             if key is None:
                 serial = self._next_sequence(owner)
                 new_id = self.db.execute(
                     """INSERT INTO asset(kind,name,day,amount,code,quantity,
-                    unit,country,lots,person,sequence) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                    unit,country,lots,storage_id,person,sequence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
                     args + (serial,),
                 ).lastrowid
                 if kind == "cash":
@@ -587,9 +627,18 @@ class Ledger:
                     t for t, _ in original["lots"]
                 ]:
                     raise ValueError("Les sorties liées imposent de conserver l’identité de l’entrée.")
+            if (
+                original["kind"] == "cash"
+                and original["storage_id"] != storage_id
+                and any(len(out["allocations"]) > 1 for out in original["outflows"])
+            ):
+                raise ValueError(
+                    "Une sortie utilise plusieurs entrées de ce lieu. "
+                    "Pour déplacer le solde, enregistrez une sortie puis une entrée dans le nouveau lieu."
+                )
             if not self.db.execute(
                 """UPDATE asset SET kind=?,name=?,day=?,amount=?,code=?,
-                    quantity=?,unit=?,country=?,lots=? WHERE person=? AND id=?""",
+                    quantity=?,unit=?,country=?,lots=?,storage_id=? WHERE person=? AND id=?""",
                 args + (key,),
             ).rowcount:
                 raise ValueError("Cet actif n’appartient pas au profil sélectionné.")

@@ -85,7 +85,7 @@ class Transfer(unittest.TestCase):
         binary = self.file.read_bytes()
         os.chmod(self.file, 0o400)
         with closing(read_backup(self.file, self.live)) as staged:
-            self.assertEqual(counts(staged), (3, 1, 5, 4, 4, 0, 0))
+            self.assertEqual(counts(staged), (3, 1, 5, 4, 4, 0, 0, 0))
             self.assertEqual(dump(self.src), dump(staged))
             safety = restore(self.live, staged, revision(self.live))
         self.assertEqual(self.file.read_bytes(), binary)
@@ -173,6 +173,8 @@ class Transfer(unittest.TestCase):
             for table in reversed(RENT_TABLES):
                 db.execute("DROP TABLE " + table)
             db.execute("ALTER TABLE outflow DROP COLUMN sequence")
+            db.execute("ALTER TABLE asset DROP COLUMN storage_id")
+            db.execute("DROP TABLE storage")
             db.execute("ALTER TABLE asset RENAME COLUMN sequence TO number")
             db.execute("PRAGMA user_version=3")
         before = self.file.read_bytes()
@@ -186,7 +188,7 @@ class Transfer(unittest.TestCase):
         with closing(Ledger()) as fresh:
             fresh.backup(empty)
         with closing(read_backup(empty)) as preview:
-            self.assertEqual(counts(preview), (0, 0, 0, 0, 1, 0, 0))
+            self.assertEqual(counts(preview), (0, 0, 0, 0, 1, 0, 0, 0))
             self.assertEqual(self.live.scopes()[0].name, "Avant")
             safe = restore(self.live, preview, revision(self.live))
             self.assertEqual(self.live.scopes(), [])
@@ -195,7 +197,7 @@ class Transfer(unittest.TestCase):
     def test_ods_values_are_complete_and_do_not_duplicate_debits(self):
         report = workbook(self.src)
         self.assertEqual(len(report["Journal"]), 9)
-        self.assertEqual(len(report["Soldes"]), 5)
+        self.assertEqual(len(report["Soldes"]), 3)
         self.assertEqual(len(report["Immobilier"]), 4)
         self.assertEqual(len(report["Groupes"]), 2)
         self.assertEqual(len(report["Profils"]), 3)
@@ -203,9 +205,8 @@ class Transfer(unittest.TestCase):
         debit = [row for row in report["Journal"] if row[4] == "Énergie <février>"]
         self.assertEqual(len(debit), 1)
         self.assertEqual(debit[0][5], -101)
-        self.assertEqual(debit[0][-1], "3, 5")
-        parts = [row for row in report["Origines"] if row[3] == "Énergie <février>"]
-        self.assertEqual([row[7] for row in parts], [100, 1])
+        self.assertEqual(debit[0][-2:], ("", "Sans lieu"))
+        self.assertFalse(any(row[3] == "Énergie <février>" for row in report["Origines"]))
         self.assertEqual(report["Journal"][-1][8], Decimal("0.00000001"))
         self.assertIn(("CHF", "Franc suisse", "CHF", Decimal("1.17")), report["Devises"])
 

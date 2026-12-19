@@ -9,8 +9,8 @@ from pathlib import Path
 
 from patrimoine.example import example
 from patrimoine.history import timeline
-from patrimoine.ledger import Ledger, money, number, percentage, summarize, valid_day
-from patrimoine.movements import available, cash_limit, movements, preview_cash, remaining
+from patrimoine.ledger import Ledger, money, percentage, summarize, valid_day
+from patrimoine.movements import available, cash_bucket, cash_limit, movements, remaining
 from patrimoine.rentals import (
     choices,
     choose_serials,
@@ -22,6 +22,7 @@ from patrimoine.rentals import (
     set_paid,
 )
 from patrimoine.spreadsheet import write_ods
+from patrimoine.storage import stored_assets
 from patrimoine.transfer import counts, read_backup, restore, revision
 
 
@@ -65,8 +66,11 @@ def journal(items):
         row["linked"] = bool(row.pop("outflows"))
         if row["outflow_id"]:
             row.pop("balance")
+            row.pop("allocations", None)
         else:
             row["available"] = available(row)
+            if row["kind"] == "cash":
+                row.pop("balance")
         yield row
 
 
@@ -108,6 +112,8 @@ class Mobile:
             scopes=[asdict(s) for s in book.scopes()],
             active=asdict(scope) if scope else None,
             currencies=currencies,
+            storagePlaces=list(book.storage_places().items()),
+            stored=stored_assets(items),
             summary=summary_data(items, currencies),
             history=timeline(items, currencies, today=date.fromisoformat(today)) if items else None,
             journal=list(journal(items)),
@@ -143,14 +149,8 @@ class Mobile:
         if item["kind"] != "cash":
             return remaining(item, key)
         day = valid_day(p["day"])
-        credits = [x for x in entries if x["kind"] == "cash" and x["code"] == item["code"]]
-        result = dict(amount=cash_limit(credits, day, key))
-        if p.get("amount"):
-            try:
-                result["parts"] = preview_cash(credits, day, number(p["amount"]), key)
-            except ValueError as exc:
-                result["warning"] = str(exc)
-        return result
+        credits = [x for x in entries if x["kind"] == "cash" and cash_bucket(x) == cash_bucket(item)]
+        return dict(amount=cash_limit(credits, day, key))
 
     def change(self, action, p):
         book = self.book
@@ -174,6 +174,10 @@ class Mobile:
             book.delete_currency(p["code"])
         elif not scope or scope.kind != "person":
             raise ValueError("Sélectionnez un profil individuel.")
+        elif action == "storage":
+            return book.save_storage(p["name"], key)
+        elif action == "removeStorage":
+            book.delete_storage(key)
         elif action == "entry":
             return book.save_asset(
                 scope,
@@ -187,6 +191,7 @@ class Mobile:
                 quantity=p.get("quantity", ""),
                 country=p.get("country", ""),
                 lots=p.get("lots", ()),
+                storage_id=p.get("storage_id"),
             )
         elif action == "exit":
             return book.save_outflow(

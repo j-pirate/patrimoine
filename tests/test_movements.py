@@ -181,7 +181,10 @@ class Outflows(unittest.TestCase):
             path = Path(folder) / "ancien.sqlite3"
             self.book.backup(path)
             old = sqlite3.connect(path)
-            old.executescript("DROP TABLE outflow; PRAGMA user_version=1;")
+            old.executescript(
+                "DROP TABLE outflow; ALTER TABLE asset DROP COLUMN storage_id; "
+                "DROP TABLE storage; PRAGMA user_version=1;"
+            )
             old.close()
             one = Ledger(path)
             two = Ledger(path)

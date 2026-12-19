@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from patrimoine.ledger import Ledger
-from patrimoine.movements import movements, preview_cash
+from patrimoine.movements import movements
 
 
 def journal(book, profile):
@@ -63,17 +63,14 @@ class Numbers(unittest.TestCase):
         book.delete_outflow(a, first, debit)
         self.assertEqual(journal(book, a)[-1]["number"], 3)
 
-    def test_preview_uses_new_numbers_after_a_date_change(self):
+    def test_outflow_uses_new_numbers_after_a_date_change(self):
         book, a = self.book, self.alice
         x = book.save_asset(a, "cash", "2026-02-01", "30", "USD")
         out = book.save_outflow(a, x, "2026-02-02", amount="10")
         y = book.save_asset(a, "cash", "2026-02-03", "60", "USD")
-        credits = book.assets(a)
-        preview = preview_cash(credits, "2026-02-04", 35, out)
-        self.assertEqual(preview, ((x, 1, 30), (y, 2, 5)))
-        self.assertEqual(credits[0]["number"], 3)
+        self.assertEqual(book.assets(a)[0]["number"], 3)
         book.save_outflow(a, x, "2026-02-04", amount="35", key=out)
-        self.assertEqual(journal(book, a)[-1]["allocations"], preview)
+        self.assertEqual(journal(book, a)[-1]["allocations"], ((x, 1, 30), (y, 2, 5)))
 
     def test_one_sequence_per_owner_for_all_categories(self):
         book = self.book
@@ -131,6 +128,8 @@ class Numbers(unittest.TestCase):
         # Dans la 0.1.2, seules les entrées portaient un numéro. Le n° 3 a été supprimé.
         with sqlite3.connect(self.path) as db:
             db.execute("ALTER TABLE outflow DROP COLUMN sequence")
+            db.execute("ALTER TABLE asset DROP COLUMN storage_id")
+            db.execute("DROP TABLE storage")
             db.execute("ALTER TABLE asset RENAME COLUMN sequence TO number")
             db.execute("UPDATE asset SET number=2 WHERE id=?", (bonus,))
             db.execute("UPDATE counter SET last_number=3 WHERE person=?", (a.id,))

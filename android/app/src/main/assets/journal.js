@@ -1,7 +1,6 @@
 "use strict";
 const entries = () => S.journal.filter((r) => !r.outflow_id);
 const entryById = (id) => S.journal.find((r) => !r.outflow_id && r.id === id);
-const sources = (r) => r.allocations || [[r.entry_id, entryById(r.entry_id).number, r.amount]];
 const keyOf = (r) => (r.outflow_id ? "o" : "i") + r.id;
 const movement = (key) => S.journal.find((r) => keyOf(r) === key);
 const labelOf = (r) => r.name || r.currency_name;
@@ -11,7 +10,6 @@ const lotsText = (lots) =>
         .map(([kind, n]) => n + " × " + kind)
         .join(" · ");
 const itemsText = (r) => (r.lots.length ? lotsText(r.lots) : r.quantity ? num(r.quantity) + " " + r.unit : "");
-const partText = (a, code) => a.map(([, n, v]) => "n° " + n + " · " + amount(v, code)).join(" / ");
 function newActions() {
     return `<div class="pair">${btn("entry", "Entrée", "plus")}${btn("exit", "Sortie", "minus", "white")}</div>`;
 }
@@ -21,9 +19,10 @@ function movementRow(r) {
     return `<button type="button" class="row" data-act="detail" data-arg="${keyOf(r)}">
         <span class="badge ${r.kind}">${icon(r.kind)}</span>
         <span class="grow"><strong>${h(labelOf(r))}</strong><small>${h(sub)}</small>
-        ${r.kind !== "cash" ? `<small>${h(mask(itemsText(r)))}</small>` : ""}</span>
+        ${r.kind !== "cash" ? `<small>${h(mask(itemsText(r)))}</small>` : ""}
+        ${r.storage_name ? `<small>${h(r.storage_name)}</small>` : ""}</span>
         <span class="end money"><strong class="${out ? "negative" : "positive"}">${out ? "−" : "+"}${h(amount(r.amount, r.code))}</strong>
-        <small>${out ? "Sortie" : r.linked ? "Reste " + h(amount(r.balance.amount, r.code)) : "Entrée"}</small></span></button>`;
+        <small>${out ? "Sortie" : r.kind !== "cash" && r.linked ? "Reste " + h(amount(r.balance.amount, r.code)) : "Entrée"}</small></span></button>`;
 }
 let search;
 function resetSearch() {
@@ -32,7 +31,7 @@ function resetSearch() {
 resetSearch();
 function journalView() {
     return `<h1>Entrées et Sorties</h1>${group() ? "" : newActions()}
-        <input id="search" type="search" placeholder="Nom, devise, n° ou origine…" aria-label="Rechercher" value="${h(search.q)}">
+        <input id="search" type="search" placeholder="Nom, devise, lieu ou n°…" aria-label="Rechercher" value="${h(search.q)}">
         <div class="pair"><select id="category" aria-label="Catégorie">${option("", "Tout", search.kind)}
             ${join(Object.keys(titles), (k) => option(k, titles[k], search.kind))}</select>
         <select id="order" aria-label="Tri par date">${option("asc", "Date ↑", search.desc ? "" : "asc")}
@@ -69,11 +68,14 @@ function matches(r, q) {
     if (!q) return true;
     const m = /^(origine\s*)?n[°ºo]?\s*(\d+)$/.exec(q);
     if (m)
-        return m[1] ? r.outflow_id && sources(r).some((a) => a[1] === Number(m[2])) : r.number === Number(m[2]);
+        return m[1]
+            ? r.outflow_id && r.kind !== "cash" && entryById(r.entry_id).number === Number(m[2])
+            : r.number === Number(m[2]);
     return [
         labelOf(r),
         r.owner,
         r.country,
+        r.storage_name,
         titles[r.kind],
         itemsText(r),
         r.code,
@@ -123,28 +125,28 @@ actions.detail = (key) => {
     const r = movement(key),
         out = !!r.outflow_id,
         balance = r.balance;
-    const parts = out ? sources(r) : [];
-    const remaining = !out
-        ? `<div class="bill stack tight">${kv("Reste", amount(balance.amount, r.code))}
-        ${r.kind === "cash" ? "" : kv("Quantité", mask(itemsText({ ...balance, unit: r.unit }) || "0"))}</div>`
-        : "";
+    const source = out && r.kind !== "cash" ? entryById(r.entry_id) : null;
+    const remaining =
+        !out && r.kind !== "cash"
+            ? `<div class="bill stack tight">${kv("Reste", amount(balance.amount, r.code))}
+        ${kv("Quantité", mask(itemsText({ ...balance, unit: r.unit }) || "0"))}</div>`
+            : "";
     sheet(
         (out ? "Sortie" : "Entrée") + " n° " + r.number,
         `<h2>${h(labelOf(r))}</h2><div class="bill stack">
         ${kv("Profil", r.owner)}${kv("Date", dayText(r.day))}${kv("Catégorie", titles[r.kind])}
         ${kv("Devise", r.code)}${r.country ? kv("Pays", r.country) : ""}
+        ${r.kind !== "property" ? kv("Lieu de stockage", r.storage_name || unlocated) : ""}
         ${r.kind !== "cash" ? kv("Détail", mask(itemsText(r))) : ""}
         ${kv(out ? "Déduction" : "Valeur", amount(r.amount, r.code))}</div>${remaining}
         ${
-            out
-                ? `<h3>Origine de la sortie</h3><div class="panel">${join(parts, ([id, n, v]) =>
-                      row(
-                          "detail",
-                          r.kind,
-                          "N° " + n + " · " + labelOf(entryById(id)),
-                          amount(v, r.code),
-                          "i" + id,
-                      ),
+            source
+                ? `<h3>Origine de la sortie</h3><div class="panel">${row(
+                      "detail",
+                      r.kind,
+                      "N° " + source.number + " · " + labelOf(source),
+                      amount(r.amount, r.code),
+                      "i" + source.id,
                   )}</div>`
                 : ""
         }
@@ -185,14 +187,25 @@ actions.removeLot = (_, b) => {
 };
 actions.addLot = () => $("#lots").insertAdjacentHTML("beforeend", lotRow());
 actions.entry = () => entryForm("cash");
-function entryForm(kind, original = null) {
-    const data = original || {},
+function entryForm(kind, original = null, draft = {}) {
+    const data = { ...original, ...draft },
         editing = !!original;
     let selected = kind;
+    function storage(selectedId) {
+        return `<div class="pair"><label>Lieu de stockage (facultatif)
+            <select name="storage_id">
+                ${option("", unlocated, selectedId ? null : "")}
+                ${join(S.storagePlaces, ([id, name]) => option(id, name, Number(selectedId)))}
+            </select></label>
+            <button type="button" class="link" id="new-storage">Ajouter un lieu</button></div>`;
+    }
     function fields(k) {
         const r = data.kind === k ? data : {};
         if (k === "cash")
-            return field("name", "Nom ou descriptif (facultatif)", r.name, "Ex. Salaire", 'maxlength="100"');
+            return (
+                field("name", "Nom ou descriptif (facultatif)", r.name, "Ex. Salaire", 'maxlength="100"') +
+                storage(r.storage_id)
+            );
         const name = field(
             "name",
             "Nom",
@@ -204,7 +217,8 @@ function entryForm(kind, original = null) {
             return (
                 name +
                 `<div class="pair">${decimal("quantity", "Quantité", r.quantity, "Ex. 12,5")}
-            <label>Unité<select name="unit">${join(["g", "kg", "unité"], (u) => option(u, u, r.unit))}</select></label></div>`
+            <label>Unité<select name="unit">${join(["g", "kg", "unité"], (u) => option(u, u, r.unit))}</select></label></div>` +
+                storage(r.storage_id)
             );
         return (
             name +
@@ -230,11 +244,22 @@ function entryForm(kind, original = null) {
         ${currency(data.code)}</div>`,
         async (fd) => {
             const p = Object.fromEntries(fd);
+            p.storage_id = p.storage_id ? Number(p.storage_id) : null;
             const counts = fd.getAll("count");
             p.lots = fd.getAll("type").map((label, i) => [label, Number(counts[i])]);
             await change("entry", { ...p, kind: selected, key: data.id }, "Entrée enregistrée");
         },
     );
+    function bindStorage() {
+        const add = $("#new-storage");
+        if (add)
+            add.onclick = () => {
+                const values = { ...Object.fromEntries(new FormData($("#form"))), kind: selected };
+                const back = () => entryForm(selected, original, values);
+                storageForm(null, (id) => entryForm(selected, original, { ...values, storage_id: id }), back);
+            };
+    }
+    bindStorage();
     if ($("#kinds"))
         $("#kinds").onclick = (e) => {
             const tile = e.target.closest("[data-kind]");
@@ -243,6 +268,7 @@ function entryForm(kind, original = null) {
             tile.classList.add("picked");
             selected = tile.dataset.kind;
             $("#specific").innerHTML = fields(selected);
+            bindStorage();
             $('#form [name="amount"]').parentElement.firstChild.textContent =
                 selected === "cash" ? "Montant" : "Prix d’achat total";
         };
@@ -253,28 +279,25 @@ actions.exit = (key) => {
         list = entries().filter((r) => {
             if (!r.available) return false;
             if (r.kind !== "cash") return true;
-            if (seen.has(r.code)) return false;
-            seen.add(r.code);
+            const bucket = [r.code, r.storage_id].join("/");
+            if (seen.has(bucket)) return false;
+            seen.add(bucket);
             return true;
         });
     sheet(
         "Nouvelle sortie",
         list.length
-            ? `<p>Choisissez une devise ou l’entrée à utiliser.</p><div class="panel">
+            ? `<p>Choisissez la devise et le lieu, ou le lot à utiliser.</p><div class="panel">
         ${join(list, (r) =>
             r.kind === "cash"
-                ? row(
-                      "exit",
-                      "cash",
-                      r.code + " · " + r.currency_name,
-                      "Entrées les plus anciennes d’abord",
-                      keyOf(r),
-                  )
+                ? row("exit", "cash", r.code + " · " + r.currency_name, r.storage_name || unlocated, keyOf(r))
                 : row(
                       "exit",
                       r.kind,
                       "N° " + r.number + " · " + r.name,
-                      [r.country, mask(itemsText({ ...r.balance, unit: r.unit }))].filter(Boolean).join(" · "),
+                      [r.storage_name || r.country, mask(itemsText({ ...r.balance, unit: r.unit }))]
+                          .filter(Boolean)
+                          .join(" · "),
                       keyOf(r),
                   ),
         )}</div>`
@@ -294,9 +317,7 @@ async function exitForm(r, out = null) {
               out?.description,
               "Ex. Courses",
               'maxlength="100"',
-          ) +
-          decimal("amount", "Montant en " + r.code, out?.amount) +
-          `<div id="origins" class="stack tight"></div>`
+          ) + decimal("amount", "Montant en " + r.code, out?.amount)
         : metal
           ? decimal("quantity", "Quantité en " + r.unit, out?.quantity, "Ex. 2,5")
           : join(limit.lots, ([name, n], i) =>
@@ -319,6 +340,7 @@ async function exitForm(r, out = null) {
     sheet(
         out ? "Modifier la sortie n° " + out.number : "Nouvelle sortie",
         `<strong>${h(money ? r.code + " · " + r.currency_name : "N° " + r.number + " · " + r.name + (r.country ? " · " + r.country : ""))}</strong>
+        ${r.kind !== "property" ? `<p>${h(r.storage_name || unlocated)}</p>` : ""}
         ${when("day", "Date de sortie", p.day)}<div class="bar">
         <strong id="limit"></strong>${link("all", "Tout retirer")}</div>
         ${controls}`,
@@ -340,15 +362,10 @@ async function exitForm(r, out = null) {
         const t = ++seq;
         if (!f.day.value) return;
         try {
-            const next = await rpc("limit", { ...p, day: f.day.value, amount: f.amount.value });
+            const next = await rpc("limit", { ...p, day: f.day.value });
             if (t !== seq || !form.isConnected) return;
             limit = next;
             display();
-            $("#origins").innerHTML = limit.warning
-                ? hint(limit.warning, true)
-                : limit.parts
-                  ? hint("Prélèvement sur " + partText(limit.parts, r.code))
-                  : hint("Les entrées les plus anciennes sont utilisées en premier.");
         } catch (e) {
             if (t === seq && form.isConnected) report(e);
         }
@@ -356,14 +373,11 @@ async function exitForm(r, out = null) {
     display();
     if (money) {
         f.day.onchange = refresh;
-        f.amount.oninput = refresh;
-        await refresh();
     }
     actions.all = async () => {
         if (money) {
             await refresh();
             f.amount.value = num(limit.amount);
-            await refresh();
         } else if (metal) f.quantity.value = num(limit.quantity);
         else {
             limit.lots.forEach(([, n], i) => {

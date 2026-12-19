@@ -17,7 +17,7 @@ from PyQt5.QtWidgets import QApplication, QCheckBox, QDialog, QLabel, QPushButto
 
 from patrimoine.__main__ import application, claim_window
 from patrimoine.example import example
-from patrimoine.forms import AssetForm, CurrencyForm, Dialog, OutflowForm, ScopeForm
+from patrimoine.forms import AssetForm, CurrencyForm, Dialog, OutflowForm, ScopeForm, StorageForm
 from patrimoine.ledger import Ledger, summarize
 from patrimoine.rent_ui import LeaseForm, PaymentDate, ReleaseForm, RentSheet, SerialForm
 from patrimoine.spreadsheet import workbook
@@ -113,6 +113,35 @@ class Workflow(unittest.TestCase):
         w.select(next(s for s in w.options if s.name == "Alice Martin"))
         w.history.year.setValue(2025)
         self.assertEqual(w.history.plot.points[-1]["total"], 178500)
+
+    def test_create_storage_from_entry_and_show_balance_on_home(self):
+        w = self.window
+        alice = self.book.save_scope("person", "Alice")
+        bob = self.book.save_scope("person", "Bob")
+        group = self.book.save_scope("group", "Duo", (alice.id, bob.id))
+        w.resize(820, 650)
+        w.select(alice, "home")
+
+        def credit(form):
+            self.assertIsNone(form.storage_choice.currentData())
+            form.money.setText("100")
+            form.day.setDate(QDate(2026, 1, 1))
+            self.dialog(
+                lambda: click(find(form, "Ajouter un lieu de stockage")),
+                StorageForm,
+                lambda dialog: dialog.name.setText("Banque HSBC"),
+            )
+            self.assertEqual(form.storage_choice.currentText(), "Banque HSBC")
+            self.assertEqual(form.money.text(), "100")
+
+        self.dialog(w.new_asset, AssetForm, credit)
+        self.assertEqual(w.items[0]["storage_name"], "Banque HSBC")
+        self.assertTrue(any(x.isVisible() and x.text() == "Banque HSBC" for x in w.findChildren(QLabel)))
+        self.assertEqual(w.view.horizontalScrollBar().maximum(), 0)
+        w.select(group, "home")
+        self.app.processEvents()
+        self.assertTrue(any(x.isVisible() and x.text() == "Banque HSBC" for x in w.findChildren(QLabel)))
+        self.assertFalse(any(x.isVisible() and x.text() == "Gérer les lieux" for x in w.findChildren(QPushButton)))
 
     def test_second_launch_activates_same_base_and_releases_lock_on_close(self):
         with tempfile.TemporaryDirectory() as d:
@@ -210,13 +239,13 @@ class Workflow(unittest.TestCase):
         for action in ("Sortir", "Modifier", "Supprimer"):
             self.assertFalse(find(w.rows[0][0], action).visibleRegion().isEmpty())
         w.search.setText(reference)
-        self.assertEqual(len(w.rows), 2)  # La sortie est aussi reliée à cette entrée.
+        self.assertEqual(len(w.rows), 1)
         w.search.clear()
         click(w.next_page)
         self.assertEqual(len(w.rows), 4)
         w.toggle_mask()
         self.assertEqual(w.page_number.value(), 2)
-        w.search.setText("origine n° 1")
+        w.search.setText(f"sortie n° {PAGE_SIZE + 4}")
         self.assertEqual([x.property("number") for x, _, _ in w.rows], [PAGE_SIZE + 4])
         w.sort_selector.setCurrentIndex(1)
         self.assertEqual(len(w.rows), 1)
@@ -597,8 +626,7 @@ class Workflow(unittest.TestCase):
             form.day.setDate(QDate(2024, 1, 4))
             form.money.setText("101")
             self.assertIn("−101,00", form.preview.text())
-            self.assertIn("N° 1 · 100,00", form.breakdown.text())
-            self.assertIn("N° 3 · 1,00", form.breakdown.text())
+            self.assertFalse(any("N° 1 · 100,00" in x.text() for x in form.findChildren(QLabel)))
             self.assertFalse(form.description.text())
             form.description.setText("Courses")
 
@@ -610,20 +638,17 @@ class Workflow(unittest.TestCase):
         self.assertEqual([op["number"] for op in w.journal], [4, 3, 2, 1])
         labels = [x.text() for x in w.rows[0][0].findChildren(QLabel)]
         self.assertIn("N° 4", labels)
-        self.assertIn("Depuis les entrées n° 1 et n° 3", labels)
+        self.assertFalse(any("Depuis" in text for text in labels))
+        self.assertFalse(any(x.text().startswith("Reste") for x in w.rows[1][0].findChildren(QLabel)))
         for term, expected in [
             ("n°2", [2]), ("N° 3", [3]), ("sortie n° 4", [4]), ("entrée n° 4", []),
-            ("origine n°1", [4, 2]), ("origine n° 3", [4]),
+            ("origine n°1", []), ("origine n° 3", []),
         ]:
             w.search.setText(term)
             self.assertEqual([b.property("number") for b, _, _ in w.rows if b.isVisible()], expected)
         w.search.setText("courses")
         self.assertEqual(sum(block.isVisible() for block, _, _ in w.rows), 1)
-        self.dialog(
-            lambda: click(find(w, "Origines")),
-            QDialog,
-            lambda dlg: self.assertEqual(dlg.windowTitle(), "Répartition de la sortie n° 4"),
-        )
+        self.assertFalse(any("Origine" in b.text() for b in w.rows[0][0].findChildren(QPushButton)))
 
         def rename(form):
             self.assertIn("n° 4", form.windowTitle())

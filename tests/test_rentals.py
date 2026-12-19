@@ -93,7 +93,7 @@ class Rentals(unittest.TestCase):
         delete_lease(self.book, self.a, old)
         self.assertEqual(leases(self.book, self.group), [current])
         self.assertEqual(journal_data(self.book), before)
-        self.assertEqual(counts(self.book)[-2:], (1, 1))
+        self.assertEqual(counts(self.book)[5:7], (1, 1))
         self.assertEqual(self.book.db.execute("SELECT COUNT(*) FROM lease_unit").fetchone()[0], 1)
         self.assertEqual(self.garages().occupied[3], current)
         self.assertEqual(len(workbook(self.book)["Locations"]), 1)
@@ -228,6 +228,8 @@ class Rentals(unittest.TestCase):
         self.book.backup(path)
         with closing(sqlite3.connect(path)) as db, db:
             db.execute("DROP TABLE lease_choice")
+            db.execute("ALTER TABLE asset DROP COLUMN storage_id")
+            db.execute("DROP TABLE storage")
             db.execute("PRAGMA user_version=5")
         before = path.read_bytes()
         with closing(read_backup(path)) as staged:
@@ -370,7 +372,7 @@ class Rentals(unittest.TestCase):
             ],
         )
         self.assertEqual(months[0][-2], r.total)
-        self.assertEqual(counts(self.book)[-2:], (2, 2))
+        self.assertEqual(counts(self.book)[5:7], (2, 2))
         dest = self.root / "copie.sqlite3"
         self.book.backup(dest)
         with closing(read_backup(dest)) as staged, closing(Ledger(self.root / "live.sqlite3")) as target:
@@ -444,6 +446,8 @@ class Rentals(unittest.TestCase):
         with closing(sqlite3.connect(path)) as db, db:
             for name in reversed(RENT_TABLES):
                 db.execute("DROP TABLE " + name)
+            db.execute("ALTER TABLE asset DROP COLUMN storage_id")
+            db.execute("DROP TABLE storage")
             db.execute("PRAGMA user_version=4")
         with closing(read_backup(path)) as staged:
             self.assertEqual(journal_data(staged), original)

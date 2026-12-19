@@ -1,14 +1,14 @@
-# Patrimoine pour Android · 1.2
+# Patrimoine pour Android · 1.3
 
-[Télécharger l’APK signé](https://github.com/j-pirate/patrimoine/releases/download/android-v1.2/Patrimoine-1.2.apk) · [SHA-256](https://github.com/j-pirate/patrimoine/releases/download/android-v1.2/SHA256SUMS) · [Version Linux](../README.md)
+[Télécharger l’APK signé](https://github.com/j-pirate/patrimoine/releases/download/android-v1.3/Patrimoine-1.3.apk) · [SHA-256](https://github.com/j-pirate/patrimoine/releases/download/android-v1.3/SHA256SUMS) · [Version Linux](../README.md)
 
 ## Installer
 
 Android 8.0 ou plus récent, avec Android System WebView à jour. L’APK universel couvre ARM 64 bits, ARM 32 bits et x86_64. Patrimoine fonctionne hors ligne, sans compte ni autorisation Internet.
 
-**Mise à jour depuis la 1.0 ou la 1.1.** Faites une sauvegarde via le dossier en haut à droite puis installez l’APK 1.2 sans désinstaller Patrimoine. La base est reprise automatiquement.
+**Mise à jour depuis une version 1.x.** Faites une sauvegarde via le dossier en haut à droite puis installez l’APK 1.3 sans désinstaller Patrimoine. La base est reprise automatiquement.
 
-1. Téléchargez `Patrimoine-1.2.apk` sur le téléphone. Ouvrez-le depuis **Téléchargements** et touchez **Installer**.
+1. Téléchargez `Patrimoine-1.3.apk` sur le téléphone. Ouvrez-le depuis **Téléchargements** et touchez **Installer**.
 2. Si Android le demande, autorisez l’installation pour l’application qui ouvre le fichier. Vous pouvez retirer cette autorisation après l’installation.
 3. Créez un profil, importez votre base ou découvrez l’exemple. Les essais avec Alice et Bob disparaissent en quittant l’exemple.
 
@@ -23,7 +23,7 @@ Android 8.0 ou plus récent, avec Android System WebView à jour. L’APK univer
 | Android → Linux | Touchez le dossier puis **Sauvegarder la base**. Copiez le `.sqlite3` sur l’ordinateur et ouvrez **? → Importer une sauvegarde** dans Patrimoine sur Linux. |
 | Annuler un import sur Android | Dans le dossier, ouvrez **Copies de sécurité** et sélectionnez la copie datée d’avant l’import. Vérifiez le récapitulatif avant de restaurer. |
 
-La sauvegarde `.sqlite3` comprend tous les profils, groupes, devises, taux, opérations et locations, avec dates, montants, descriptifs, quantités, biens et paiements. **Exporter le classeur** produit un `.ods` pour LibreOffice. **Exporter les loyers** limite le classeur aux locations du profil ou groupe actif. Seul le `.sqlite3` permet une restauration.
+La sauvegarde `.sqlite3` comprend toutes les données, dont les lieux de stockage, les opérations et les loyers. **Exporter le classeur** produit un `.ods` avec le journal et le patrimoine par lieu. **Exporter les loyers** limite le classeur aux locations du profil ou du groupe actif. Utilisez le `.sqlite3` pour restaurer.
 
 **Confidentialité.** L’œil masque les montants à la consultation. Les formulaires et les fichiers exportés restent lisibles. Gardez les sauvegardes sur un support protégé. Désinstaller Patrimoine ou effacer son stockage supprime la base et les copies internes. Exportez d’abord une sauvegarde.
 
@@ -38,9 +38,17 @@ La sauvegarde `.sqlite3` comprend tous les profils, groupes, devises, taux, opé
 - **Accueil** — Touchez le profil pour en changer et un diagramme pour filtrer le journal. Les valeurs suivent le coût d’achat. Les opérations futures déjà saisies comptent dans le solde.
 - **Profils** — Touchez un nom pour l’activer ou le modifier. Un groupe additionne les patrimoines de ses membres en lecture seule.
 - **Devises** — Indiquez la valeur en dollars de 1 unité. Changer le taux recalcule la valorisation en dollars et les pourcentages. Le journal conserve les montants d’origine. Un taux manquant empêche l’affichage d’un total incomplet.
-- **Journal** — Saisissez les entrées et sorties en valeurs positives. Touchez une ligne pour voir son solde ou ses origines, la modifier ou la supprimer. La numérotation suit les dates, puis l’ordre de saisie par profil. Recherchez `n° 2` ou `origine n° 2`.
-- **Sorties** — Le numéraire utilise les entrées les plus anciennes de la même devise. Pour un bien, choisissez le lot d’origine. La sortie respecte la quantité disponible. Pour un lot mixte, précisez le coût des biens retirés. En cas de vente, saisissez séparément la somme reçue.
+- **Journal** — Touchez une ligne pour ouvrir sa fiche. Les numéros suivent les dates, puis l’ordre de saisie du profil. Recherchez un lieu par son nom ou une opération avec `n° 2`.
+- **Sorties** — Saisissez le montant en positif. Le numéraire utilise les entrées les plus anciennes de la devise et du lieu indiqués. Pour les autres actifs, choisissez le lot et la quantité à retirer. Pour un lot immobilier mixte, précisez le coût des biens retirés.
 - **Loyers** — Sélectionnez un ou plusieurs biens, renseignez le locataire, les dates, le loyer HT et le montant de TVA. Touchez un mois pour enregistrer un règlement, sa date facultative ou décocher le paiement. Le premier jour libre termine le bail et conserve l’historique. Après une vente partielle, précisez les numéros conservés dans la liste des biens. Les loyers ne créent aucune opération dans le journal.
+
+### Lieux de stockage
+
+Dans **Accueil**, touchez **Gérer les lieux** pour créer ou renommer un lieu. Le formulaire d’entrée comporte aussi **Ajouter un lieu**. Choisissez un lieu ou **Sans lieu** pour le numéraire, les métaux et les cryptos. Les anciennes écritures sont classées sous **Sans lieu**.
+
+Les soldes par lieu apparaissent dans **Accueil** pour le profil ou le groupe actif. Une sortie de numéraire débite uniquement le lieu et la devise sélectionnés. Pour déplacer un solde d’un lieu à un autre, enregistrez une sortie puis une entrée du même montant.
+
+<img src="docs/stockage.png" width="360" alt="Valeurs et quantités du patrimoine par lieu de stockage">
 
 ### Évolution du patrimoine
 
