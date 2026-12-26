@@ -10,7 +10,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 from .ledger import TITLES, plain, summarize
 from .movements import movements
 from .rentals import MONTHS, choices, format_serials, inventory, leases
-from .storage import UNLOCATED, stored_assets
+from .storage import storage_label, stored_assets
 
 MIME = "application/vnd.oasis.opendocument.spreadsheet"
 # Les largeurs sont exprimées en centimètres.
@@ -197,7 +197,7 @@ def _transactions(sheets, owner, entries, retained):
                 unit,
                 op["country"],
                 ", ".join(origins),
-                (op["storage_name"] or UNLOCATED) if op["kind"] != "property" else None,
+                storage_label(op["storage_name"]) if op["kind"] != "property" else None,
             )
         )
         for label, count in op["lots"]:

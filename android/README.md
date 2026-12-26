@@ -1,6 +1,6 @@
-# Patrimoine pour Android · 1.3
+# Patrimoine pour Android
 
-[Télécharger l’APK signé](https://github.com/j-pirate/patrimoine/releases/download/android-v1.3/Patrimoine-1.3.apk) · [SHA-256](https://github.com/j-pirate/patrimoine/releases/download/android-v1.3/SHA256SUMS) · [Version Linux](../README.md)
+[APK signé 1.3](https://github.com/j-pirate/patrimoine/releases/download/android-v1.3/Patrimoine-1.3.apk) · [APK d’essai 1.3.1](https://github.com/j-pirate/patrimoine/releases/download/v1.3.1/Patrimoine-1.3.1-essai.apk) · [Version Linux](../README.md)
 
 ## Installer
 
@@ -11,6 +11,8 @@ Android 8.0 ou plus récent, avec Android System WebView à jour. L’APK univer
 1. Téléchargez `Patrimoine-1.3.apk` sur le téléphone. Ouvrez-le depuis **Téléchargements** et touchez **Installer**.
 2. Si Android le demande, autorisez l’installation pour l’application qui ouvre le fichier. Vous pouvez retirer cette autorisation après l’installation.
 3. Créez un profil, importez votre base ou découvrez l’exemple. Les essais avec Alice et Bob disparaissent en quittant l’exemple.
+
+**Essayer la 1.3.1.** L’APK d’essai installe **Patrimoine (essai)** à côté de la 1.3, avec une base séparée. Pour reprendre vos écritures dans cette copie, exportez un `.sqlite3` depuis la 1.3 et importez-le dans l’application d’essai. La signature de la version distribuée est nécessaire pour mettre à jour l’installation 1.3.
 
 ## Transférer ses données
 
@@ -24,6 +26,8 @@ Android 8.0 ou plus récent, avec Android System WebView à jour. L’APK univer
 | Annuler un import sur Android | Dans le dossier, ouvrez **Copies de sécurité** et sélectionnez la copie datée d’avant l’import. Vérifiez le récapitulatif avant de restaurer. |
 
 La sauvegarde `.sqlite3` comprend toutes les données, dont les lieux de stockage, les opérations et les loyers. **Exporter le classeur** produit un `.ods` avec le journal et le patrimoine par lieu. **Exporter les loyers** limite le classeur aux locations du profil ou du groupe actif. Utilisez le `.sqlite3` pour restaurer.
+
+Les sauvegardes des versions 1.3 et 1.3.1 utilisent le même format. Pour restaurer dans la version 1.2, utilisez une sauvegarde créée avant la 1.3.
 
 **Confidentialité.** L’œil masque les montants à la consultation. Les formulaires et les fichiers exportés restent lisibles. Gardez les sauvegardes sur un support protégé. Désinstaller Patrimoine ou effacer son stockage supprime la base et les copies internes. Exportez d’abord une sauvegarde.
 
@@ -48,6 +52,8 @@ Dans **Accueil**, touchez **Gérer les lieux** pour créer ou renommer un lieu. 
 
 Les soldes par lieu apparaissent dans **Accueil** pour le profil ou le groupe actif. Une sortie de numéraire débite uniquement le lieu et la devise sélectionnés. Pour déplacer un solde d’un lieu à un autre, enregistrez une sortie puis une entrée du même montant.
 
+Un lieu nommé « Sans lieu » est affiché comme **Sans lieu (lieu enregistré)** dans la 1.3.1.
+
 <img src="docs/stockage.png" width="360" alt="Valeurs et quantités du patrimoine par lieu de stockage">
 
 ### Évolution du patrimoine
@@ -58,9 +64,15 @@ Dans **Accueil**, descendez jusqu’à **Évolution du patrimoine**. Le graphiqu
 
 La courbe reprend le journal au coût d’achat et aux **taux actuels**. Un taux manquant interrompt la ligne aux dates concernées. Les pointillés indiquent les dates à venir selon les opérations déjà saisies.
 
+Le total d’accueil inclut aussi les opérations saisies après la dernière date du graphique.
+
 <img src="docs/evolution.png" width="360" alt="Courbe sur cinq ans et détail du 31 décembre 2025">
 
-### Supprimer une location ou un profil
+### Modifier ou supprimer une location
+
+Dans la 1.3.1, le formulaire de nouvelle location affiche la disponibilité des biens aux dates saisies. Si vous repoussez la date d’achat d’un bien, Patrimoine signale les baux qui commenceraient avant cette date.
+
+Modifier le montant d’une location met à jour celui associé à tous ses mois dans le classeur, y compris les mois payés. Pour appliquer un tarif à partir d’une date précise, terminez la fiche puis créez-en une autre.
 
 Avec le profil du propriétaire, ouvrez **Loyers** et touchez la fiche, y compris dans **Historique**. Descendez sous les douze mois et choisissez **[Supprimer la location](docs/suppression.png)**. Confirmer efface définitivement cette fiche et tous ses règlements. Les biens et le journal restent intacts. **Terminer la location** conserve l’historique.
 
@@ -77,7 +89,7 @@ export PYTHONPATH=..:app/src/main/python
 python3 -m unittest discover -s tests -v
 ```
 
-Le fichier `app/build/outputs/apk/debug/app-debug.apk` utilise un identifiant distinct et une base isolée. Les tests requièrent Python 3.10 ou plus récent. Le test tactile facultatif s’exécute avec `CHROMIUM=/usr/bin/chromium python3 tests/interface.py` après installation du module Python Playwright.
+Le fichier `app/build/outputs/apk/debug/app-debug.apk` installe **Patrimoine (essai)** avec une base isolée. Les tests requièrent Python 3.10 ou plus récent. Le test tactile facultatif s’exécute avec `CHROMIUM=/usr/bin/chromium python3 tests/interface.py` après installation du module Python Playwright.
 
 Pour signer, fournissez `PATRIMOINE_KEYSTORE` (chemin absolu du magasin PKCS12, alias `patrimoine`) et `PATRIMOINE_PASSWORD` dans l’environnement, puis lancez `./gradlew :app:assembleRelease`. Gardez la clé et son mot de passe hors du dépôt. Une mise à jour nécessite la même signature et un `versionCode` supérieur.
 

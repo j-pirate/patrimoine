@@ -123,6 +123,12 @@ class Summary:
         return self.dollars[kind] / self.total if self.total else ZERO
 
 
+class PurchaseDateWarning(ValueError):
+    def __init__(self, leases):
+        super().__init__("Le début des locations ci-dessous précède la nouvelle date d’achat.")
+        self.leases = leases
+
+
 def summarize(assets, currencies):
     """Valoriser les soldes au coût d’achat. Aucun total partiel."""
     balances = dict.fromkeys(currencies, ZERO)
@@ -575,6 +581,7 @@ class Ledger:
         lots=(),
         storage_id=None,
         key=None,
+        confirmed_leases=(),
     ):
         owner = self._owner(scope)
         if kind not in TITLES or code not in self.currencies():
@@ -636,6 +643,19 @@ class Ledger:
                     "Une sortie utilise plusieurs entrées de ce lieu. "
                     "Pour déplacer le solde, enregistrez une sortie puis une entrée dans le nouveau lieu."
                 )
+            if kind == original["kind"] == "property" and day > original["day"]:
+                affected_leases = tuple(
+                    tuple(lease)
+                    for lease in self.db.execute(
+                        """SELECT DISTINCT l.id, l.tenant, l.start
+                           FROM lease l JOIN lease_unit u ON l.id=u.lease_id
+                           WHERE l.person=? AND u.asset_id=? AND l.start<?
+                           ORDER BY l.start, l.id""",
+                        (owner, key, day),
+                    )
+                )
+                if affected_leases and affected_leases != tuple(tuple(lease) for lease in confirmed_leases):
+                    raise PurchaseDateWarning(affected_leases)
             if not self.db.execute(
                 """UPDATE asset SET kind=?,name=?,day=?,amount=?,code=?,
                     quantity=?,unit=?,country=?,lots=?,storage_id=? WHERE person=? AND id=?""",

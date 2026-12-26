@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from patrimoine.ledger import RENT_TABLES, SCHEMA_VERSION, TABLES, Ledger, summarize
+from patrimoine.ledger import RENT_TABLES, SCHEMA_VERSION, TABLES, Ledger, PurchaseDateWarning, summarize
 from patrimoine.rentals import (
     choices,
     choose_serials,
@@ -83,6 +83,31 @@ class Rentals(unittest.TestCase):
 
     def sell(self, count):
         self.book.save_outflow(self.a, self.key, "2026-01-02", lots=[("Garage", count)], amount="10000")
+
+    def test_correcting_an_acquisition_date_reviews_each_affected_lease(self):
+        b = self.book
+        lease = self.create(tenant="Noé", start="2025-03-01", release="2025-04-01")
+        params = dict(
+            scope=self.a, kind="property", day="2025-06-01", amount="72000", code="USD",
+            name="AB", country="France", lots=[("Garage", 3), ("Studio", 1)], key=self.key,
+        )
+        with self.assertRaises(PurchaseDateWarning) as warning:
+            b.save_asset(**params)
+        self.assertEqual(warning.exception.leases, ((lease.id, "Noé", "2025-03-01"),))
+        self.assertEqual(b.assets(self.a, self.key)[0]["day"], "2024-01-03")
+        reviewed = warning.exception.leases
+        other = self.create(tenant="Mina", start="2025-04-01")
+        with self.assertRaises(PurchaseDateWarning) as warning:
+            b.save_asset(**params, confirmed_leases=reviewed)
+        self.assertEqual(warning.exception.leases[-1], (other.id, "Mina", "2025-04-01"))
+        b.save_asset(**params, confirmed_leases=warning.exception.leases)
+        self.assertEqual(b.assets(self.a, self.key)[0]["day"], "2025-06-01")
+        self.assertEqual(leases(b, self.a), [other, lease])
+        b.save_asset(**(params | {"amount": "73000"}))
+        path = self.root / "dates-confirmees.sqlite3"
+        b.backup(path)
+        with closing(read_backup(path)) as restored:
+            self.assertEqual(leases(restored, self.a), [other, lease])
 
     def test_delete_lease_only_removes_its_own_units_and_payments(self):
         old = self.create(units=[self.garage, self.studio], release="2026-03-01")

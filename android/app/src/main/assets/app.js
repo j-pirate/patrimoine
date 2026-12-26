@@ -60,7 +60,10 @@ const row = (act, ic, title, detail = "", arg = "", selected = false) => `<butto
 const field = (name, label, value = "", hint = "", options = "") => `<label>${h(label)}
     <input name="${name}" placeholder="${h(hint)}" value="${h(value)}" ${options}></label>`;
 const decimal = (name, label, value = "", hint = "Ex. 250,00", required = true) =>
-    field(name, label, num(value), hint, 'inputmode="decimal" ' + (required ? "required" : ""));
+    field(
+        name, label, String(value ?? "").replace(".", ","), hint,
+        'inputmode="decimal" ' + (required ? "required" : ""),
+    );
 const when = (name, label, value, optional = false) =>
     field(
         name,
@@ -128,7 +131,7 @@ window.respond = (id, result) => {
     if (!work) return;
     pending.delete(id);
     if (result.ok) work.resolve(result.data);
-    else work.reject(new Error(result.error));
+    else work.reject(Object.assign(new Error(result.error), { purchaseLeases: result.purchaseLeases }));
 };
 
 function notify(message) {
@@ -391,7 +394,6 @@ actions.removeProfile = (key) => {
         () => actions.editProfile(key),
     );
 };
-const unlocated = "Sans lieu";
 function storageSummary() {
     if (group() && !S.stored.length) return "";
     return `<section class="card stack tight" aria-label="Lieux de stockage">
@@ -509,7 +511,7 @@ actions.files = () =>
         S.demo ? "Quitter l’exemple" : "Découvrir un exemple",
         S.demo ? "Effacer les essais et revenir à vos données" : "Profils fictifs en mémoire",
     )}
-    ${row("help", "info", "Mode d’emploi", "Patrimoine pour Android · 1.3")}</div>`,
+    ${row("help", "info", "Mode d’emploi", "Patrimoine pour Android · 1.3.1")}</div>`,
     );
 actions.help = () =>
     sheet(

@@ -20,7 +20,7 @@ function movementRow(r) {
         <span class="badge ${r.kind}">${icon(r.kind)}</span>
         <span class="grow"><strong>${h(labelOf(r))}</strong><small>${h(sub)}</small>
         ${r.kind !== "cash" ? `<small>${h(mask(itemsText(r)))}</small>` : ""}
-        ${r.storage_name ? `<small>${h(r.storage_name)}</small>` : ""}</span>
+        ${r.storage_name ? `<small>${h(r.storage_label)}</small>` : ""}</span>
         <span class="end money"><strong class="${out ? "negative" : "positive"}">${out ? "−" : "+"}${h(amount(r.amount, r.code))}</strong>
         <small>${out ? "Sortie" : r.kind !== "cash" && r.linked ? "Reste " + h(amount(r.balance.amount, r.code)) : "Entrée"}</small></span></button>`;
 }
@@ -75,7 +75,7 @@ function matches(r, q) {
         labelOf(r),
         r.owner,
         r.country,
-        r.storage_name,
+        r.storage_label,
         titles[r.kind],
         itemsText(r),
         r.code,
@@ -136,7 +136,7 @@ actions.detail = (key) => {
         `<h2>${h(labelOf(r))}</h2><div class="bill stack">
         ${kv("Profil", r.owner)}${kv("Date", dayText(r.day))}${kv("Catégorie", titles[r.kind])}
         ${kv("Devise", r.code)}${r.country ? kv("Pays", r.country) : ""}
-        ${r.kind !== "property" ? kv("Lieu de stockage", r.storage_name || unlocated) : ""}
+        ${r.storage_label ? kv("Lieu de stockage", r.storage_label) : ""}
         ${r.kind !== "cash" ? kv("Détail", mask(itemsText(r))) : ""}
         ${kv(out ? "Déduction" : "Valeur", amount(r.amount, r.code))}</div>${remaining}
         ${
@@ -194,8 +194,8 @@ function entryForm(kind, original = null, draft = {}) {
     function storage(selectedId) {
         return `<div class="pair"><label>Lieu de stockage (facultatif)
             <select name="storage_id">
-                ${option("", unlocated, selectedId ? null : "")}
-                ${join(S.storagePlaces, ([id, name]) => option(id, name, Number(selectedId)))}
+                ${option("", S.unlocated, selectedId ? null : "")}
+                ${join(S.storagePlaces, ([id, , label]) => option(id, label, Number(selectedId)))}
             </select></label>
             <button type="button" class="link" id="new-storage">Ajouter un lieu</button></div>`;
     }
@@ -247,9 +247,26 @@ function entryForm(kind, original = null, draft = {}) {
             p.storage_id = p.storage_id ? Number(p.storage_id) : null;
             const counts = fd.getAll("count");
             p.lots = fd.getAll("type").map((label, i) => [label, Number(counts[i])]);
-            await change("entry", { ...p, kind: selected, key: data.id }, "Entrée enregistrée");
+            await saveEntry({ ...p, kind: selected, key: data.id });
         },
     );
+    async function saveEntry(values) {
+        try {
+            await change("entry", values, "Entrée enregistrée");
+        } catch (error) {
+            if (!error.purchaseLeases) throw error;
+            sheet(
+                "Vérifier la date d’achat",
+                hint(error.message, true) +
+                    `<p>Date d’achat proposée · ${h(dayText(values.day))}</p><div class="bill stack tight">
+                    ${join(error.purchaseLeases, ([, tenant, start]) => kv(tenant, dayText(start)))}</div>
+                    ${btn("close", "Revenir à la fiche", "", "white")}`,
+                () => saveEntry({ ...values, confirmed_leases: error.purchaseLeases }),
+                "Confirmer la date",
+                () => entryForm(values.kind, original, values),
+            );
+        }
+    }
     function bindStorage() {
         const add = $("#new-storage");
         if (add)
@@ -290,12 +307,12 @@ actions.exit = (key) => {
             ? `<p>Choisissez la devise et le lieu, ou le lot à utiliser.</p><div class="panel">
         ${join(list, (r) =>
             r.kind === "cash"
-                ? row("exit", "cash", r.code + " · " + r.currency_name, r.storage_name || unlocated, keyOf(r))
+                ? row("exit", "cash", r.code + " · " + r.currency_name, r.storage_label, keyOf(r))
                 : row(
                       "exit",
                       r.kind,
                       "N° " + r.number + " · " + r.name,
-                      [r.storage_name || r.country, mask(itemsText({ ...r.balance, unit: r.unit }))]
+                      [r.storage_label || r.country, mask(itemsText({ ...r.balance, unit: r.unit }))]
                           .filter(Boolean)
                           .join(" · "),
                       keyOf(r),
@@ -340,7 +357,7 @@ async function exitForm(r, out = null) {
     sheet(
         out ? "Modifier la sortie n° " + out.number : "Nouvelle sortie",
         `<strong>${h(money ? r.code + " · " + r.currency_name : "N° " + r.number + " · " + r.name + (r.country ? " · " + r.country : ""))}</strong>
-        ${r.kind !== "property" ? `<p>${h(r.storage_name || unlocated)}</p>` : ""}
+        ${r.storage_label ? `<p>${h(r.storage_label)}</p>` : ""}
         ${when("day", "Date de sortie", p.day)}<div class="bar">
         <strong id="limit"></strong>${link("all", "Tout retirer")}</div>
         ${controls}`,

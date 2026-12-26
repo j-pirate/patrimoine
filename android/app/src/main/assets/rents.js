@@ -99,7 +99,7 @@ function leaseForm(previous, end = false) {
         ? hint(unitsText(l))
         : `<h3>Biens à louer</h3><select id="block" aria-label="Lot">
         ${join(S.blocks, (b, i) => option(i, blockName(b), 0))}</select>
-        <div id="units"></div><strong id="picked"></strong>`;
+        <div id="units"></div><strong id="picked"></strong><small id="availability" role="status"></small>`;
     const fields =
         field("tenant", "Locataire", l.tenant, "Ex. Camille Durand", 'required maxlength="100"') +
         when("start", "Début de location", l.start || S.today) +
@@ -141,8 +141,27 @@ function leaseForm(previous, end = false) {
         back,
     );
     if (previous) return;
+    const form = $("#form");
+    const units = $("#units");
+    const status = $("#availability");
+    const submit = $(".foot button");
     let offset = 0;
-    function drawUnits() {
+    let request = 0;
+    let ready = false;
+    let issues = {};
+
+    function updateSelection() {
+        $("#picked").textContent = picked.size + " bien(s) sélectionné(s)";
+        const conflict = [...picked].some((value) => issues[value]);
+        submit.disabled = !ready || conflict;
+        if (ready) {
+            status.textContent = conflict
+                ? "Un bien sélectionné est indisponible sur cette période. Modifiez les dates ou la sélection."
+                : "";
+        }
+    }
+
+    async function drawUnits() {
         const i = Number($("#block").value),
             b = S.blocks[i];
         let skip = offset;
@@ -156,16 +175,9 @@ function leaseForm(previous, end = false) {
             skip = 0;
             if (list.length === 12) break;
         }
-        $("#units").innerHTML = `<small>${h(blockName(b))}</small>${join(list, (n) => {
-            const v = i + "/" + n,
-                occupant = leaseById(b.busy[n]);
-            return check(
-                "unit",
-                v,
-                b.kind + " " + n + (occupant ? " · Loué à " + occupant.tenant : " · Libre aujourd’hui"),
-                picked.has(v),
-            );
-        })}
+        units.innerHTML = `<small>${h(blockName(b))}</small>${join(list, (n) =>
+            check("unit", i + "/" + n, b.kind + " " + n, picked.has(i + "/" + n)),
+        )}
         ${
             b.count > 12
                 ? `<div class="bar">${ib("unitPage", "prev", "Biens précédents", -12)}
@@ -173,13 +185,49 @@ function leaseForm(previous, end = false) {
         ${ib("unitPage", "next", "Biens suivants", 12)}</div>`
                 : ""
         }`;
-        $("#picked").textContent = picked.size + " bien(s) sélectionné(s)";
+        const inputs = [...units.querySelectorAll('input[name="unit"]')];
+        inputs.forEach((input) => (input.disabled = true));
+        const currentRequest = ++request;
+        ready = false;
+        updateSelection();
+        const start = form.elements.start.value;
+        const release = form.elements.release.value;
+        if (!start || (release && release <= start)) {
+            status.textContent = start
+                ? "Le premier jour libre doit suivre le début de la location."
+                : "Choisissez une date de début.";
+            return;
+        }
+        status.textContent = "Vérification des disponibilités…";
+        const candidates = new Set([...picked, ...inputs.map((input) => input.value)]);
+        try {
+            const result = await rpc("leaseAvailability", {
+                start,
+                release,
+                units: [...candidates].map((value) => value.split("/").map(Number)),
+            });
+            if (currentRequest !== request || !form.isConnected) return;
+            issues = result;
+            ready = true;
+            for (const input of inputs) {
+                const issue = issues[input.value];
+                const number = input.value.split("/")[1];
+                input.disabled = Boolean(issue) && !input.checked;
+                input.nextSibling.textContent = b.kind + " " + number + " · " + (issue || "Disponible");
+            }
+            updateSelection();
+        } catch (error) {
+            if (currentRequest === request && form.isConnected) status.textContent = error.message;
+        }
     }
-    $("#units").onchange = (e) => {
+    units.onchange = (e) => {
         const el = e.target;
         if (el.checked) picked.add(el.value);
-        else picked.delete(el.value);
-        $("#picked").textContent = picked.size + " bien(s) sélectionné(s)";
+        else {
+            picked.delete(el.value);
+            el.disabled = Boolean(issues[el.value]);
+        }
+        updateSelection();
     };
     $("#block").onchange = () => {
         offset = 0;
@@ -189,9 +237,10 @@ function leaseForm(previous, end = false) {
         const next = offset + Number(delta);
         if (next >= 0 && next < S.blocks[$("#block").value].count) {
             offset = next;
-            drawUnits();
+            return drawUnits();
         }
     };
+    form.elements.start.onchange = form.elements.release.onchange = drawUnits;
     drawUnits();
 }
 function yearText(year) {

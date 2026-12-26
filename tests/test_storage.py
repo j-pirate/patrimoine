@@ -155,6 +155,22 @@ class Storage(unittest.TestCase):
             with closing(read_backup(safety)) as before:
                 self.assertEqual(list(before.storage_places().values()), ["Ancien lieu"])
 
+    def test_registered_name_cannot_be_confused_with_the_default_in_the_report(self):
+        named = self.book.save_storage("Sans lieu")
+        # Ce nom existe légalement aussi, y compris dans une sauvegarde antérieure.
+        other = self.book.save_storage("Sans lieu (lieu enregistré)")
+        self.cash("10")
+        self.cash("80", place=named)
+        self.cash("20", place=other)
+        places = stored_assets(self.book.assets(self.alice))
+        labels = {p["name"]: p["assets"][0]["amount"] for p in places}
+        self.assertEqual(labels["Sans lieu"], 10)
+        self.assertEqual(labels["Sans lieu (lieu enregistré)"], 80)
+        self.assertEqual(len(labels), 3)
+        report = workbook(self.book)
+        self.assertEqual({r[-1] for r in report["Journal"]}, set(labels))
+        self.assertIn(("Sans lieu",), report["Lieux de stockage"])
+
     def test_v6_files_keep_cash_history_on_import_and_upgrade(self):
         with TemporaryDirectory() as folder, closing(Ledger()) as legacy:
             alice = legacy.save_scope("person", "Alice")

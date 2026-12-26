@@ -40,7 +40,7 @@ from .ledger import TITLES, money, plain, summarize
 from .movements import available, movements
 from .rent_ui import RentPage
 from .spreadsheet import write_ods
-from .storage import stored_assets
+from .storage import storage_label, stored_assets
 from .transfer import counts, read_backup, restore, revision
 from .widgets import (
     DANGER,
@@ -88,7 +88,7 @@ def asset_info(item, hidden=False):
         types = "  ·  ".join(f"{n} × {t}" for t, n in item["lots"])
         return item["name"], f"{types}  ·  {item['country']}"
     if item["storage_name"]:
-        details += "  ·  " + item["storage_name"]
+        details += "  ·  " + storage_label(item["storage_name"])
     return name, details
 
 

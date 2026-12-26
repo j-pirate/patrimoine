@@ -9,7 +9,7 @@ from pathlib import Path
 
 from patrimoine.example import example
 from patrimoine.history import timeline
-from patrimoine.ledger import Ledger, money, percentage, summarize, valid_day
+from patrimoine.ledger import Ledger, PurchaseDateWarning, money, percentage, summarize, valid_day
 from patrimoine.movements import available, cash_bucket, cash_limit, movements, remaining
 from patrimoine.rentals import (
     choices,
@@ -20,9 +20,11 @@ from patrimoine.rentals import (
     leases,
     save_lease,
     set_paid,
+    unavailable_units,
+    validate_period,
 )
 from patrimoine.spreadsheet import write_ods
-from patrimoine.storage import stored_assets
+from patrimoine.storage import storage_label, stored_assets
 from patrimoine.transfer import counts, read_backup, restore, revision
 
 
@@ -64,6 +66,7 @@ def summary_data(items, currencies):
 def journal(items):
     for row in movements(items):
         row["linked"] = bool(row.pop("outflows"))
+        row["storage_label"] = storage_label(row["storage_name"]) if row["kind"] != "property" else None
         if row["outflow_id"]:
             row.pop("balance")
             row.pop("allocations", None)
@@ -112,7 +115,8 @@ class Mobile:
             scopes=[asdict(s) for s in book.scopes()],
             active=asdict(scope) if scope else None,
             currencies=currencies,
-            storagePlaces=list(book.storage_places().items()),
+            storagePlaces=[(key, name, storage_label(name)) for key, name in book.storage_places().items()],
+            unlocated=storage_label(None),
             stored=stored_assets(items),
             summary=summary_data(items, currencies),
             history=timeline(items, currencies, today=date.fromisoformat(today)) if items else None,
@@ -151,6 +155,22 @@ class Mobile:
         day = valid_day(p["day"])
         credits = [x for x in entries if x["kind"] == "cash" and cash_bucket(x) == cash_bucket(item)]
         return dict(amount=cash_limit(credits, day, key))
+
+    def lease_availability(self, scope, p):
+        self.book._owner(scope)
+        start, release = p["start"], p.get("release") or None
+        validate_period(start, release)
+        _, records, blocks = self.stock(scope, date.today().isoformat())
+        requested = {}
+        for index, serial in p["units"]:
+            if type(index) is not int or not 0 <= index < len(blocks) or type(serial) is not int:
+                raise ValueError("Ce lot a changé. Rouvrez la liste des biens.")
+            requested.setdefault(index, set()).add(serial)
+        return {
+            f"{index}/{serial}": issue
+            for index, serials in requested.items()
+            for serial, issue in unavailable_units(blocks[index], records, start, release, serials).items()
+        }
 
     def change(self, action, p):
         book = self.book
@@ -192,6 +212,7 @@ class Mobile:
                 country=p.get("country", ""),
                 lots=p.get("lots", ()),
                 storage_id=p.get("storage_id"),
+                confirmed_leases=p.get("confirmed_leases", ()),
             )
         elif action == "exit":
             return book.save_outflow(
@@ -260,6 +281,8 @@ class Mobile:
             return timeline(self.book.assets(scope), self.book.currencies(), p["year"], p["span"])
         if action == "limit":
             return self.limit(self.book.remembered(), p)
+        if action == "leaseAvailability":
+            return self.lease_availability(self.book.remembered(), p)
         if action == "safety":
             return self.preview(self.backups()[p["index"]])
         if action == "cancel":
@@ -285,6 +308,8 @@ class Mobile:
             else:
                 data = self.dispatch(action, json.loads(payload))
             return json.dumps(dict(ok=True, data=data), default=encode, separators=(",", ":"))
+        except PurchaseDateWarning as exc:
+            return json.dumps(dict(ok=False, error=str(exc), purchaseLeases=exc.leases))
         except (ValueError, KeyError, TypeError, IndexError, sqlite3.Error, OSError) as exc:
             message = (
                 str(exc)

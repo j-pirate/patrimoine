@@ -2,20 +2,20 @@
 
 Application de bureau en français pour suivre un patrimoine individuel ou familial sur **Pop!_OS 22.04 LTS x86_64**. Elle fonctionne hors ligne et enregistre les données sur cet ordinateur.
 
-**Android** · [Télécharger l’APK 1.3](https://github.com/j-pirate/patrimoine/releases/download/android-v1.3/Patrimoine-1.3.apk) · [Installer et transférer la base entre Linux et Android](https://github.com/j-pirate/patrimoine/blob/main/android/README.md)
+**Android** · [Installation et transfert de la base](android/README.md)
 
-## Installation Linux de la version 1.3 du 19 décembre 2026
+## Installation Linux de la version 1.3.1
 
-[Télécharger le paquet .deb](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.3/patrimoine_1.3_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v1.3) · [SHA256SUMS](https://raw.githubusercontent.com/j-pirate/patrimoine/paquets/v1.3/SHA256SUMS)
+[Télécharger le paquet .deb](https://github.com/j-pirate/patrimoine/releases/download/v1.3.1/patrimoine_1.3.1_all.deb) · [Notes de version](https://github.com/j-pirate/patrimoine/releases/tag/v1.3.1) · [SHA256SUMS](https://github.com/j-pirate/patrimoine/releases/download/v1.3.1/SHA256SUMS)
 
-**Mise à jour depuis une version 1.x.** Sauvegardez vos données avec **? → Exporter les données**, fermez Patrimoine puis installez le nouveau paquet. La 1.3 reprend la base existante sans réimportation. Pour les versions antérieures à la 0.1.4, utilisez **? → Sauvegarder la base**.
+**Mise à jour depuis une version 1.x.** Sauvegardez vos données avec **? → Exporter les données**, fermez Patrimoine puis installez le nouveau paquet. La 1.3.1 reprend la base existante sans réimportation. Pour les versions antérieures à la 0.1.4, utilisez **? → Sauvegarder la base**.
 
 Si vous venez d’une version antérieure à la 0.1.3, la première ouverture recalcule les numéros dans l’ordre des dates. Pour les anciennes opérations d’un même jour, les entrées précèdent les sorties car ces versions ne mémorisaient pas l’ordre commun de saisie.
 
 Ouvrez le fichier avec l’installateur de Pop!_OS ou exécutez cette commande depuis le dossier du téléchargement.
 
 ```sh
-sudo apt install ./patrimoine_1.3_all.deb
+sudo apt install ./patrimoine_1.3.1_all.deb
 ```
 
 Le suffixe `all` désigne un paquet indépendant de l’architecture. APT installe les bibliothèques adaptées à votre machine. Si vous avez aussi téléchargé `SHA256SUMS`, vérifiez le paquet avec `sha256sum -c SHA256SUMS` avant l’installation.
@@ -49,6 +49,8 @@ Dans l’exemple de la Famille Martin, la part de l’or passe de **10,1 % fin 2
 
 Le calcul reprend les entrées et sorties jusqu’à chaque date, au coût d’achat et aux **taux de change actuels**. Corriger une opération ou modifier un taux recalcule la courbe. Un taux manquant interrompt la ligne aux dates concernées. Les pointillés prolongent le solde aux dates à venir avec les seules opérations déjà saisies. Les loyers restent indépendants.
 
+Le total d’accueil inclut aussi les opérations déjà saisies après la dernière date du graphique.
+
 ## Entrées et Sorties
 
 Chaque profil a **une suite chronologique unique** pour les entrées et les sorties, toutes catégories confondues. La plus ancienne opération porte le n° 1. Les nouvelles opérations du même jour sont départagées par ordre de saisie.
@@ -72,6 +74,8 @@ Une dépense utilise les entrées les plus anciennes du profil dans la devise et
 ### Lieux de stockage
 
 Depuis **Accueil → Lieux de stockage → Gérer les lieux**, ajoutez, renommez ou supprimez un lieu. Vous pouvez aussi en créer un avec **+** dans le formulaire d’entrée. Le champ **Lieu de stockage (facultatif)** concerne le numéraire, les métaux et les cryptos. Les anciennes écritures sont classées sous **Sans lieu**.
+
+Un lieu nommé « Sans lieu » apparaît comme **Sans lieu (lieu enregistré)** dans les sélecteurs, le récapitulatif et le classeur.
 
 ![Récapitulatif des soldes et quantités par lieu](docs/stockage.png)
 
@@ -107,6 +111,8 @@ Dans **Loyers** (Ctrl+5), sélectionnez un profil individuel. **Biens** reprend 
 3. [Cochez les biens](docs/location.png), même sur plusieurs pages ou dans plusieurs lots. Cliquez sur **Créer la location**. La fiche comporte un seul loyer pour l’ensemble. Pour des paiements séparés, créez des fiches distinctes.
 
 Les numéros distinguent les biens d’un même type dans un lot. Ainsi, vous pouvez louer les garages 1 et 3 du lot AB et laisser le 2 libre. Un même bien ne peut pas être loué deux fois aux mêmes dates. La location commence au plus tôt à l’achat.
+
+Si une correction de la date d’achat place un bail avant l’acquisition, Patrimoine indique les locations concernées avant de demander confirmation.
 
 ### Suivre les paiements
 
@@ -208,6 +214,8 @@ Les modifications du tableur restent dans celui-ci. Si sa création échoue apr�
 3. **Remplacer les données** crée une copie de sécurité et restaure toute la base, y compris les lieux de stockage. Importer une sauvegarde de la 1.2 ou d’une version antérieure classe ses entrées sous **Sans lieu**.
 
 Importer une sauvegarde antérieure à la 0.1.5 remplace aussi les locations actuelles par un historique vide.
+
+Les sauvegardes des versions 1.3 et 1.3.1 utilisent le même format. Utilisez une sauvegarde antérieure à la 1.3 pour restaurer des données dans la version 1.2.
 
 **Pour annuler un import**, réimportez le fichier `avant-import-…sqlite3` dont le chemin s’affiche à la fin de l’opération. Il se trouve dans le dossier `sauvegardes/` à côté de la base.
 

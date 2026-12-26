@@ -7,7 +7,9 @@ import time
 from pathlib import Path
 
 from mobile import Mobile
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
+
+from patrimoine.rentals import inventory, save_lease
 
 ASSETS = Path(__file__).resolve().parents[1] / "app/src/main/assets"
 ORIGIN = "http://localhost:7123/"
@@ -177,6 +179,80 @@ def verify(page, phone, backup):
         for name in ["journal", "rent", "users", "rates", "home"]:
             touch("nav", name)
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    verify_corrections(page, phone, touch, save, idle)
+
+
+def verify_corrections(page, phone, touch, save, idle):
+    book = phone.book
+    who = book.save_scope("person", "Essais des correctifs")
+    book.remember(who)
+    gold = book.save_asset(who, "metal", "2025-01-01", "100,0500", "USD", name="Or", quantity="6", unit="g")
+    out = book.save_outflow(who, gold, "2025-02-01", quantity="1")
+    location = book.save_storage("Sans lieu")
+    book.save_asset(who, "cash", "2025-01-01", "80", "USD", storage_id=location)
+    book.save_asset(who, "cash", "2025-01-01", "10", "USD")
+    property_id = book.save_asset(
+        who, "property", "2025-01-01", "5000", "USD", name="AB", country="France", lots=[("Garage", 1)]
+    )
+    unit = inventory(book.assets(who), [], "2030-01-01")[0].unit(1)
+    save_lease(book, who, [unit], "Mina", "2030-07-01", "150", release="2030-08-01")
+
+    page.set_viewport_size(dict(width=390, height=850))
+    page.reload()
+    places = page.get_by_role("region", name="Lieux de stockage")
+    expect(places.get_by_role("heading", name="Sans lieu", exact=True)).to_be_visible()
+    expect(places.get_by_role("heading", name="Sans lieu (lieu enregistré)")).to_be_visible()
+    touch("exit")
+    expect(page.locator("#sheet").get_by_text("Sans lieu", exact=True)).to_be_visible()
+    expect(page.locator("#sheet").get_by_text("Sans lieu (lieu enregistré)", exact=True)).to_be_visible()
+    touch("close")
+
+    touch("nav", "journal")
+    touch("detail", f"i{gold}")
+    touch("editMove", f"i{gold}")
+    price = page.locator('#form [name="amount"]')
+    expect(price).to_have_value("100,0500")
+    page.locator("#new-storage").tap()
+    touch("close")
+    expect(price).to_have_value("100,0500")
+    page.locator("#new-storage").tap()
+    save(name="Coffre")
+    expect(price).to_have_value("100,0500")
+    save()
+    row = next(r for r in page.evaluate("S.journal") if r["outflow_id"] == out)
+    assert row["amount"] == "16.6750"
+
+    touch("nav", "rent")
+    touch("newLease")
+    date_start = page.locator('#form [name="start"]')
+    date_end = page.locator('#form [name="release"]')
+    date_start.fill("2030-06-01")
+    date_end.fill("2030-07-01")
+    expect(page.locator("#units")).to_contain_text("Disponible")
+    unit = page.locator('#units [name="unit"]')
+    unit.check()
+    date_end.fill("2030-07-02")
+    expect(page.locator("#units")).to_contain_text("Déjà loué à Mina")
+    expect(unit).to_be_checked()
+    expect(page.locator(".foot button")).to_be_disabled()
+    date_end.fill("2030-07-01")
+    expect(page.locator(".foot button")).to_be_enabled()
+    touch("close")
+
+    touch("nav", "journal")
+    touch("detail", f"i{property_id}")
+    touch("editMove", f"i{property_id}")
+    save(day="2030-07-02")
+    expect(page.locator("#sheetTitle")).to_have_text("Vérifier la date d’achat")
+    expect(page.locator("#sheet")).to_contain_text("Mina")
+    assert book.assets(who, property_id)[0]["day"] == "2025-01-01"
+    touch("close")
+    expect(page.locator('#form [name="day"]')).to_have_value("2030-07-02")
+    save()
+    save()
+    idle()
+    assert book.assets(who, property_id)[0]["day"] == "2030-07-02"
+    assert page.evaluate("S.leases[0].start") == "2030-07-01"
 
 
 if __name__ == "__main__":

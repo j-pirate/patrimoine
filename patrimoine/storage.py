@@ -6,6 +6,17 @@ from .ledger import TITLES, ZERO
 from .movements import available
 
 UNLOCATED = "Sans lieu"
+REGISTERED_SUFFIX = " (lieu enregistré)"
+
+
+def storage_label(name):
+    """Distinguer le choix par défaut des noms saisis, y compris dans les bases existantes."""
+    if name is None:
+        return UNLOCATED
+    folded = name.casefold()
+    if folded == UNLOCATED.casefold() or folded.endswith(REGISTERED_SUFFIX.casefold()):
+        return name + REGISTERED_SUFFIX
+    return name
 
 
 def stored_assets(entries):
@@ -17,7 +28,7 @@ def stored_assets(entries):
             if kind == "property" or not available(item):
                 continue
             key = item["storage_id"]
-            place = places.setdefault(key, (item["storage_name"] or UNLOCATED, {}))
+            place = places.setdefault(key, (storage_label(item["storage_name"]), {}))
             name, code, unit = (
                 TITLES["cash"] if kind == "cash" else item["name"],
                 item["code"],

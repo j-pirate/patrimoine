@@ -14,9 +14,9 @@ from PyQt5.QtWidgets import (
 )
 
 from .art import MUTED, TEAL, glyph, icon
-from .ledger import MAX_WHOLE, TITLES, UNITS, money, number, plain, prepare_outflow
+from .ledger import MAX_WHOLE, TITLES, UNITS, PurchaseDateWarning, money, number, plain, prepare_outflow
 from .movements import cash_bucket, cash_limit, mixed, remaining
-from .storage import UNLOCATED
+from .storage import storage_label
 from .widgets import DANGER, Combo, button, label, layout, line, row, scroll
 
 
@@ -404,9 +404,9 @@ class AssetForm(Dialog):
 
     def load_storage(self, selected):
         self.storage_choice.clear()
-        self.storage_choice.addItem(UNLOCATED, None)
+        self.storage_choice.addItem(storage_label(None), None)
         for key, name in self.book.storage_places().items():
-            self.storage_choice.addItem(name, key)
+            self.storage_choice.addItem(storage_label(name), key)
         self.storage_choice.setCurrentIndex(max(0, self.storage_choice.findData(selected)))
 
     def add_storage(self):
@@ -484,12 +484,12 @@ class AssetForm(Dialog):
             self.fit()
 
     def commit(self):
-        return self.book.save_asset(
-            self.scope,
-            self.kind,
-            self.day.date().toString(Qt.ISODate),
-            self.money.text(),
-            self.currency.currentData(),
+        values = dict(
+            scope=self.scope,
+            kind=self.kind,
+            day=self.day.date().toString(Qt.ISODate),
+            amount=self.money.text(),
+            code=self.currency.currentData(),
             name=self.cash_name.text() if self.kind == "cash" else self.name.text(),
             country=self.country.text(),
             quantity=self.quantity.text(),
@@ -498,6 +498,22 @@ class AssetForm(Dialog):
             storage_id=self.storage_choice.currentData() if self.kind != "property" else None,
             key=self.current["id"] if self.current else None,
         )
+        try:
+            return self.book.save_asset(**values)
+        except PurchaseDateWarning as warning:
+            reviewed_leases = warning.leases
+            review = Dialog(self, "Vérifier la date d’achat", "Confirmer la date", role="danger")
+            review.body.addWidget(label(str(warning), 14, MUTED, wrap=True))
+            day = self.day.date().toString("dd/MM/yyyy")
+            review.body.addWidget(label(f"Date d’achat proposée · {day}", 14, bold=True))
+            for _, tenant, start in reviewed_leases:
+                date_text = QDate.fromString(start, Qt.ISODate).toString("dd/MM/yyyy")
+                review.body.addWidget(label(f"{tenant} · {date_text}", 14, wrap=True))
+            review.cancel.setFocus()
+            review.commit = lambda: self.book.save_asset(**values, confirmed_leases=reviewed_leases)
+            if review.exec_():
+                return review.result_value
+            raise ValueError("Vérifiez la date d’achat indiquée.") from None
 
 
 class OutflowForm(Dialog):
@@ -534,10 +550,10 @@ class OutflowForm(Dialog):
             place = f" · {item['country']}" if item["country"] else ""
             day = QDate.fromString(item["day"], Qt.ISODate).toString("dd/MM/yyyy")
             if item["kind"] == "cash":
-                text = f"{item['currency_name']}  ·  {item['code']}  ·  {item['storage_name'] or UNLOCATED}"
+                text = f"{item['currency_name']}  ·  {item['code']}  ·  {storage_label(item['storage_name'])}"
             else:
                 if item["storage_name"]:
-                    place = f" · {item['storage_name']}"
+                    place = f" · {storage_label(item['storage_name'])}"
                 text = f"N° {item['number']}  ·  {name}{place}  ·  {day}  ·  {item['code']}"
             self.source.addItem(text, item["id"])
             self.source.setItemData(self.source.count() - 1, text, Qt.ToolTipRole)

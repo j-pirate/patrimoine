@@ -211,6 +211,33 @@ class Workflow(unittest.TestCase):
             self.assertEqual(str(b.assets(who, key)[0]["balance"]["amount"]), "66.667")
             self.assertEqual(workbook(b), before)
 
+    def test_purchase_date_prompt_can_be_cancelled_or_confirmed(self):
+        w = self.window
+        w.toggle_demo()
+        w.select(w.book.scopes()[0], "wallet")
+        asset = next(item for item in w.items if item["name"] == "Résidence du Parc")
+        form = AssetForm(w, w.book, w.scope, asset)
+        form.day.setDate(QDate(2026, 1, 1))
+
+        with patch.object(Dialog, "exec_", return_value=QDialog.Rejected):
+            form.submit.click()
+        self.assertEqual(form.result(), QDialog.Rejected)
+        self.assertEqual(w.book.assets(w.scope, asset["id"])[0]["day"], asset["day"])
+
+        shown = []
+
+        def confirm(review):
+            shown.append((review.windowTitle(), [text.text() for text in review.findChildren(QLabel)]))
+            review.submit.click()
+            return review.result()
+
+        with patch.object(Dialog, "exec_", confirm):
+            form.submit.click()
+        self.assertEqual(form.result(), QDialog.Accepted)
+        self.assertEqual(shown[0][0], "Vérifier la date d’achat")
+        self.assertTrue(any("Noé Leroy" in text for text in shown[0][1]))
+        self.assertEqual(w.book.assets(w.scope, asset["id"])[0]["day"], "2026-01-01")
+
     def test_total_beyond_input_limit_requires_split(self):
         b = self.book
         a = b.save_scope("person", "Alice")

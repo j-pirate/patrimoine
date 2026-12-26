@@ -282,7 +282,7 @@ def booking_issue(block, records, start, release, excluding=None):
     return ""
 
 
-def _period(start, release):
+def validate_period(start, release):
     if valid_day(start) != start or (
         release is not None and (valid_day(release) != release or release <= start)
     ):
@@ -290,7 +290,7 @@ def _period(start, release):
 
 
 def _values(tenant, start, release, net, tax, code):
-    _period(start, release)
+    validate_period(start, release)
     code = code.strip().upper()
     if not re.fullmatch("[A-Z]{3}", code):
         raise ValueError("Indiquez une devise sur trois lettres, par exemple EUR.")
@@ -302,6 +302,30 @@ def _values(tenant, start, release, net, tax, code):
         number(tax or "0", "La TVA", zero=True),
         code,
     )
+
+
+def unavailable_units(block, records, start, release, serials):
+    """Prévisualiser la disponibilité d’un lot sur la période du formulaire."""
+    reserved = {
+        unit.serial: lease.tenant
+        for lease in records
+        if overlaps(lease, start, release)
+        for unit in lease.units
+        if unit.key[:2] == block.key
+    }
+    block_issue = booking_issue(block, records, start, release)
+    issues = {}
+    for serial in serials:
+        if not block.contains(serial):
+            issues[serial] = "Ce numéro ne fait plus partie du lot."
+        elif start < block.asset["day"]:
+            day = date.fromisoformat(block.asset["day"]).strftime("%d/%m/%Y")
+            issues[serial] = f"Acquis le {day}"
+        elif serial in reserved:
+            issues[serial] = f"Déjà loué à {reserved[serial]} sur cette période"
+        elif block_issue:
+            issues[serial] = block_issue
+    return issues
 
 
 def _check_booking(records, units, start, release, excluding=None):
@@ -464,7 +488,7 @@ def validate_rentals(book):
             and lease.tenant == clean(lease.tenant, "Le locataire", 100)
             and re.fullmatch("[A-Z]{3}", lease.code)
         )
-        _period(lease.start, lease.release)
+        validate_period(lease.start, lease.release)
         require(lease.units)
         for u in lease.units:
             require(
